@@ -183,3 +183,13 @@ Decisões derivadas registradas nas stories como [AUTO-DECISION]: item sem entra
 | 1.4 | Done | PASS | d0e2e5c | [closure-key: 1.4:commit:d0e2e5c] |
 | 1.5 | Done | PASS | d0e2e5c | [closure-key: 1.5:commit:d0e2e5c] |
 | 1.6 | Done | PASS | d0e2e5c | [closure-key: 1.6:commit:d0e2e5c] |
+
+## 10. Rastreabilidade (verificação do @pm em primeiro plano, 2026-11-28)
+
+Todos os 25 requisitos citados no épico e nas stories existem no PRD (nenhum órfão). Requisitos do escopo sem citação explícita nas stories foram mapeados abaixo:
+
+| Requisito | Story | Evidência |
+|---|---|---|
+| FR-4 (classificação heurística das interações) | 1.3 | `src/rules/classifier.ts` (`CommentClassifier`), `tests/rules/classifier.test.ts` |
+| FR-27 (CLI First) | 1.6 | `src/cli/index.ts` (`gerente-virtual preview`), `tests/cli/preview.test.ts` |
+| FR-24 (aviso preventivo D-3) | fora do Épico 1 | Citado só para justificar que prazo igual a hoje não entra; planejado no Épico 4 |
