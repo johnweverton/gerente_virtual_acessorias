@@ -113,6 +113,21 @@ export const PADROES_PADRAO: readonly PadraoMascara[] = [
     grupoDoValor: 1,
   },
   {
+    // "api_key=abc12345", "token: xyz98765", "client_secret = s3cr3t-xy": valores curtos demais
+    // para o padrão genérico de chave, mas identificados pelo rótulo. Exige 8+ caracteres com
+    // letra e dígito, para não mascarar "token: expirado" ou "token: 12345".
+    nome: 'credencial_rotulada',
+    regex: new RegExp(
+      String.raw`\b(?:api[_-]?key|apikey|access[_-]?token|token|secret|client[_-]?secret|chave[ \t]+(?:de[ \t]+)?api)\b[ \t]*[:=][ \t]*(${ENTRE_ASPAS}|${SEM_ASPAS})`,
+      'iu',
+    ),
+    grupoDoValor: 1,
+    validar: (valor) => {
+      const v = valor.replace(/^["'“]|["'”]$/gu, '');
+      return v.length >= 8 && /\p{L}/u.test(v) && /\d/u.test(v);
+    },
+  },
+  {
     // O token não termina em "." (pontuação da frase).
     nome: 'bearer',
     regex: /\bBearer[ \t]+([A-Za-z0-9\-._~+/]*[A-Za-z0-9\-_~+/]=*)/iu,

@@ -82,6 +82,35 @@ describe('mask: positivos (AC 1, 2)', () => {
   });
 });
 
+describe('mask: credencial rotulada curta (ressalva do QA)', () => {
+  it.each([
+    ['api_key=abc12345', `api_key=${R}`],
+    ['apikey: Zx9kLm22', `apikey: ${R}`],
+    ['token: xyz98765, ok', `token: ${R}, ok`],
+    ['access_token = q1w2e3r4t5', `access_token = ${R}`],
+    ['client_secret: "s3cr3t de teste"', `client_secret: ${R}`],
+    ['chave de api: k3y-portal-01.', `chave de api: ${R}.`],
+    ['(token: tk9988aa)', `(token: ${R})`],
+  ])('mascara %j', (entrada, esperado) => {
+    expect(mask(entrada)).toBe(esperado);
+  });
+
+  it.each([
+    'token: expirado',
+    'token: 12345678',
+    'token: abc1',
+    'o token foi renovado ontem',
+    'api_key=',
+  ])('não mascara %j', (texto) => {
+    expect(mask(texto)).toBe(texto);
+  });
+
+  it('é idempotente', () => {
+    const uma = mask('api_key=abc12345 e token: xyz98765');
+    expect(mask(uma)).toBe(uma);
+  });
+});
+
 describe('mask: negativos (AC 3)', () => {
   it.each([
     'Cliente enviou o extrato de outubro.',

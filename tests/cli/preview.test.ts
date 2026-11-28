@@ -77,6 +77,19 @@ describe('preview em texto (AC 1, 2, 7)', () => {
     expect(FRASE_SOMBRA).toBe('MODO SOMBRA: nada foi enviado');
   });
 
+  it('nenhuma mensagem pede para mudar, prorrogar ou adiar o prazo (regra do guia)', async () => {
+    const { stdout } = await rodar(preview());
+    // A prévia exercita as ações de grave, depende_colega e parada; a regra vale para todas.
+    expect(stdout).toContain('atraso grave');
+    expect(stdout).toContain('depende de você');
+    expect(stdout).toContain('registre o motivo do atraso e o próximo passo');
+    const pedidoDeMudarPrazo =
+      /\b(mud|alter|prorrog|estend|adi|reprogram|atualiz)\p{L}*\s+(?:\p{L}+\s+){0,3}(?:o\s+|a\s+)?(prazo|vencimento|data\s+limite)\b/iu;
+    const novoPrazo = /\b(novo|nova)\s+(prazo|vencimento|data\s+limite)\b/iu;
+    expect(stdout).not.toMatch(pedidoDeMudarPrazo);
+    expect(stdout).not.toMatch(novoPrazo);
+  });
+
   it('uma mensagem por destinatário e resumos separados de não cobrados e depende_cliente', async () => {
     const { stdout } = await rodar(preview());
     const destinatarios = [...stdout.matchAll(/^--- Para: (.+?) \((\d+)\)/gmu)].map((m) => m[2]);
