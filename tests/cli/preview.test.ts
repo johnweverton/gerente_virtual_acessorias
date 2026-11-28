@@ -205,7 +205,7 @@ describe('ajuda e argumentos (AC 5, 6)', () => {
 
   it.each([
     [[], 'Informe um comando'],
-    [['enviar'], 'Comando desconhecido: enviar.'],
+    [['publicar'], 'Comando desconhecido: publicar.'], // 'enviar' virou comando na Story 2.6
     [['preview', '--fixtures', 'x', '--data', DATA, 'extra'], 'Argumentos inesperados: extra.'],
     [['preview', '--data', DATA], '--fixtures é obrigatório.'],
     [['preview', '--fixtures', '  ', '--data', DATA], '--fixtures é obrigatório.'],

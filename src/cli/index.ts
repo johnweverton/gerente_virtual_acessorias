@@ -24,12 +24,9 @@ export const SAIDA = { ok: 0, fixtures: 1, argumentos: 2, regras: 3, integracao:
 /** Arquivo de regras padrão (`rules/regras.v1.json`, dois níveis acima de `src/cli` ou `dist/cli`). */
 export const REGRAS_PADRAO = fileURLToPath(new URL('../../rules/regras.v1.json', import.meta.url));
 
-export class ArgumentoError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ArgumentoError';
-  }
-}
+import { ArgumentoError } from './erros.js';
+
+export { ArgumentoError };
 
 /** `fetch` mínimo usado pelos comandos que acessam APIs (tipado aqui para não acoplar o CLI aos adaptadores). */
 export type FetchCli = (
@@ -156,7 +153,11 @@ type Interpretado =
   | { ajuda: false; comando: 'preview'; args: ArgsPreview }
   | { ajuda: false; comando: 'zappy'; acao: AcaoZappyCli }
   | { ajuda: false; comando: 'coletar'; args: ArgsColetaCli }
-  | { ajuda: false; comando: 'respostas'; args: { dados: string; desde: string | null; formato: 'texto' | 'json' } };
+  | { ajuda: false; comando: 'respostas'; args: { dados: string; desde: string | null; formato: 'texto' | 'json' } }
+  | { ajuda: false; comando: 'rodada'; nome: string; argv: string[] };
+
+/** Comandos da rodada assistida (Story 2.6), com parser próprio em `rodada.ts`. */
+const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir']);
 
 function formatoDe(valor: string | undefined): 'texto' | 'json' {
   const formato = valor ?? 'texto';
@@ -192,6 +193,11 @@ function interpretarZappy(extras: readonly string[], conexao: string | undefined
 }
 
 function interpretar(argv: readonly string[]): Interpretado {
+  const [primeiro, ...resto] = argv;
+  if (primeiro !== undefined && COMANDOS_RODADA.has(primeiro)) {
+    if (resto.includes('--help') || resto.includes('-h')) return { ajuda: true };
+    return { ajuda: false, comando: 'rodada', nome: primeiro, argv: resto };
+  }
   let valores;
   let posicionais;
   try {
@@ -319,6 +325,31 @@ async function executarComando(
   if (r.comando === 'zappy') {
     const { executarZappy } = await import('./zappy.js');
     return { texto: await executarZappy(r.acao, io.env ?? process.env, fetchCli), codigo: SAIDA.ok };
+  }
+  if (r.comando === 'rodada') {
+    const { executarRodada } = await import('./rodada.js');
+    const env = io.env ?? process.env;
+    return executarRodada(r.nome, r.argv, {
+      cwd,
+      env,
+      fetch: fetchCli,
+      agora,
+      runId,
+      mask,
+      hoje: hojeSaoPaulo(agora()),
+      carregarRegras,
+      regrasPadrao: REGRAS_PADRAO,
+      preClassificadorLlm: async (regras) => {
+        const { preClassificadorLlm } = await import('./classificar.js');
+        return preClassificadorLlm({
+          env,
+          regras,
+          mask,
+          avisar: io.stderr,
+          ...(io.chamadaModelo === undefined ? {} : { chamada: io.chamadaModelo }),
+        });
+      },
+    });
   }
   if (r.comando === 'respostas') {
     const pasta = resolve(cwd, r.args.dados);

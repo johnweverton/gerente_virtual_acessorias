@@ -1,0 +1,310 @@
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { SAIDA, main, type FetchCli } from '#src/cli/index.js';
+import type { Mensagem } from '#src/domain/index.js';
+import {
+  FilaError,
+  instanteSaoPaulo,
+  aprovar,
+  avancarStatus,
+  corpoReconhecimento,
+  corpoRetorno,
+  descartar,
+  editar,
+  enviarAprovadas,
+  listarFila,
+} from '#src/rodada/index.js';
+import { FileStore, InMemoryStore, type EntradaCadastroTime } from '#src/store/index.js';
+import { SEGREDOS_PLANTADOS, expectSemSegredos } from '../helpers/secret-scan.js';
+
+const RAIZ = join(import.meta.dirname, '..', '..');
+const FIXTURES = join(RAIZ, 'tests', 'fixtures', 'preview');
+const DATA = '2026-11-28';
+const ENV = { ZAPPY_BASE_URL: 'https://api-exemplo.zapcontabil.chat', ZAPPY_API_KEY: 'zk-teste-rodada-123' };
+const temporarios: string[] = [];
+const tmp = () => {
+  const d = mkdtempSync(join(tmpdir(), 'gv-rodada-'));
+  temporarios.push(d);
+  return d;
+};
+afterAll(() => {
+  for (const d of temporarios) rmSync(d, { recursive: true, force: true });
+});
+
+const CADASTRO: EntradaCadastroTime[] = [
+  { acessorias_user_id: '201', whatsapp: '5511900000201', lider_id: '210', modo_envio: 'assistido' },
+  { acessorias_user_id: '202', whatsapp: '5511900000202', lider_id: '210', modo_envio: 'assistido' },
+  { acessorias_user_id: '204', whatsapp: '5511900000204', lider_id: '210', modo_envio: 'assistido' },
+  { acessorias_user_id: '210', whatsapp: '5511900000210', lider_id: null, modo_envio: 'assistido' },
+  { acessorias_user_id: '212', whatsapp: null, lider_id: '210', modo_envio: 'assistido' },
+];
+
+/** Zappy falso: envio, status, mensagens recebidas e contatos. */
+function zappyFalso(recebidas: unknown[] = []) {
+  const envios: { url: string; body: string }[] = [];
+  const fn: FetchCli = (url, init) => {
+    const u = new URL(url);
+    let corpo: unknown = {};
+    if (init.method === 'POST') {
+      envios.push({ url, body: init.body ?? '' });
+      corpo = { id: `z-${envios.length}` };
+    } else if (u.pathname === '/api/messages') {
+      corpo = u.searchParams.get('page') === '1' ? { messages: recebidas } : { messages: [] };
+    } else if (u.pathname.startsWith('/api/messages/')) {
+      corpo = { status: 'delivered' };
+    } else if (u.pathname.startsWith('/api/contacts/')) {
+      corpo = { number: `55119000002${u.pathname.split('/').pop() ?? ''}` };
+    }
+    return Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve(JSON.stringify(corpo)) });
+  };
+  return { fn, envios };
+}
+
+async function rodar(argv: string[], fetch: FetchCli, agora = '2026-11-28T11:00:00Z') {
+  let stdout = '';
+  let stderr = '';
+  const codigo = await main(argv, {
+    stdout: (t) => (stdout += t),
+    stderr: (t) => (stderr += t),
+    env: ENV,
+    fetch,
+    agora: () => new Date(agora),
+    aleatorio: () => 'rt',
+  });
+  return { codigo, stdout, stderr };
+}
+
+function prepararPastas() {
+  const base = tmp();
+  const fotos = join(base, 'coletas', DATA);
+  mkdirSync(join(base, 'coletas'), { recursive: true });
+  cpSync(FIXTURES, fotos, { recursive: true });
+  const dados = join(base, '.dados');
+  mkdirSync(dados);
+  writeFileSync(join(dados, 'cadastro-time.json'), JSON.stringify({ colaboradores: CADASTRO }));
+  return { base, fotos, dados };
+}
+
+describe('rodada assistida ponta a ponta (AC 7)', () => {
+  it('cobrar → fila → enviar → respostas → conferir, com idempotência, auditoria e sem segredos', async () => {
+    const { base, fotos, dados } = prepararPastas();
+    const z = zappyFalso([{ id: 'r1', fromMe: false, contactId: '01', body: 'Discordo, não é meu', createdAt: '2026-11-28T12:00:00.000Z' }]);
+
+    // 1. cobrar: rascunhos na fila; 212 fica fora (sem WhatsApp)
+    const c1 = await rodar(['cobrar', '--fotos', fotos, '--dados', dados], z.fn);
+    expect(c1.stderr).toBe('');
+    expect(c1.codigo).toBe(SAIDA.ok);
+    expect(c1.stdout).toContain('modo assistido: nada foi enviado');
+    expect(c1.stdout).toMatch(/sem WhatsApp/);
+    const store = await FileStore.abrir(dados);
+    const rascunhos = await store.outbox.listar();
+    expect(rascunhos.length).toBeGreaterThan(1);
+    expect(rascunhos.every((m) => m.status === 'rascunho' && m.template === null)).toBe(true);
+    expect(rascunhos.some((m) => m.destinatario === '212')).toBe(false);
+    // Escalonamento (AC 5): o líder 210 recebe mensagem pelos itens grave/sem_retorno.
+    expect(rascunhos.some((m) => m.destinatario === '210')).toBe(true);
+
+    // reexecutar não duplica; modo automático é recusado
+    const c2 = await rodar(['cobrar', '--fotos', fotos, '--dados', dados], z.fn);
+    expect(c2.stdout).toContain(`já existiam: ${rascunhos.length}`);
+    expect(await store.outbox.listar()).toHaveLength(rascunhos.length);
+    const auto = await rodar(['cobrar', '--fotos', fotos, '--dados', dados, '--modo', 'automatico'], z.fn);
+    expect(auto.codigo).toBe(SAIDA.argumentos);
+    expect(auto.stderr).toContain('modo automático não está disponível');
+
+    // 2. fila: editar um, descartar outro, aprovar o resto
+    const [primeira, segunda] = rascunhos;
+    if (primeira === undefined || segunda === undefined) throw new Error('rascunhos insuficientes');
+    const arquivo = join(base, 'texto.txt');
+    writeFileSync(arquivo, 'Oi! Texto revisado pelo gestor. senha: abc123\n');
+    const ed = await rodar(['fila', 'editar', primeira.id, '--texto', arquivo, '--dados', dados, '--usuario', 'gestora'], z.fn);
+    expect(ed.codigo).toBe(SAIDA.ok);
+    expect((await store.outbox.obter(primeira.id))?.corpo).toBe('Oi! Texto revisado pelo gestor. senha: [REDACTED]');
+    expect((await rodar(['fila', 'descartar', segunda.id, '--dados', dados, '--usuario', 'gestora'], z.fn)).codigo).toBe(SAIDA.ok);
+    const lista = await rodar(['fila', 'listar', '--dados', dados], z.fn);
+    expect(lista.stdout).toContain(primeira.id);
+    expect(lista.stdout).not.toContain(segunda.id);
+    expect((await rodar(['fila', 'ver', primeira.id, '--dados', dados], z.fn)).stdout).toContain('Texto revisado');
+    const ap = await rodar(['fila', 'aprovar', '--todas', '--dados', dados, '--usuario', 'gestora'], z.fn);
+    expect(ap.stdout).toContain(`Aprovadas: ${rascunhos.length - 1}`);
+
+    // 3. enviar: prévia não chama o Zappy; --confirmar envia só as aprovadas
+    const previa = await rodar(['enviar', '--dados', dados], z.fn);
+    expect(previa.stdout).toContain('PRÉVIA');
+    expect(z.envios).toHaveLength(0);
+    const env = await rodar(['enviar', '--dados', dados, '--confirmar', '--usuario', 'gestora'], z.fn);
+    expect(env.stderr).toBe('');
+    expect(env.codigo).toBe(SAIDA.ok);
+    expect(z.envios).toHaveLength(rascunhos.length - 1);
+    expect(z.envios.every((e) => /\/api\/send\/55119000002\d\d$/.test(e.url))).toBe(true);
+    const depois = await store.outbox.listar();
+    expect(depois.find((m) => m.id === segunda.id)?.status).toBe('descartada');
+    expect(depois.filter((m) => m.status === 'entregue')).toHaveLength(rascunhos.length - 1);
+    const estado201 = (await store.estado.listar()).filter((e) => e.vezesCobrado > 0);
+    expect(estado201.length).toBeGreaterThan(0);
+    // reenviar não duplica
+    await rodar(['enviar', '--dados', dados, '--confirmar'], z.fn);
+    expect(z.envios).toHaveLength(rascunhos.length - 1);
+
+    // 4. respostas: 201 discorda → itens dele em validação
+    const resp = await rodar(['respostas', '--dados', dados], z.fn, '2026-11-28T12:30:00Z');
+    expect(resp.stdout).toContain('discorda: 1');
+    const msg201 = (await store.outbox.listar()).find((m) => m.destinatario === '201');
+    expect(msg201?.status).toBe('respondida');
+
+    // 5. conferir: recoleta com um comentário novo e um item concluído
+    const recoleta = join(base, 'coletas', 'meio-dia');
+    cpSync(fotos, recoleta, { recursive: true });
+    const requests = JSON.parse(readFileSync(join(recoleta, 'requests.json'), 'utf8')) as Record<string, unknown>[];
+    // Um item de uma cobrança enviada ganha comentário depois do envio; um item de outra é concluído.
+    const solicitacoesDe = (dest: string) =>
+      depois
+        .filter((m) => m.destinatario === dest && m.status === 'entregue')
+        .flatMap((m) => m.decisao_ids.map((d) => d.split(':')))
+        .filter((p) => p[1] === 'solicitacao')
+        .map((p) => p[2]);
+    const comentada = solicitacoesDe('204')[0];
+    const concluida = solicitacoesDe('201')[0];
+    expect(comentada).toBeDefined();
+    expect(concluida).toBeDefined();
+    for (const r of requests) {
+      if (String(r.SolID) === comentada) (r.SolInteracoes as unknown[]).push({ IntID: 999, IntAutorID: 204, IntTexto: 'Enviei a guia hoje.', IntData: '28/11/2026 10:30' });
+      if (String(r.SolID) === concluida) r.SolStatus = 'Concluída';
+    }
+    writeFileSync(join(recoleta, 'requests.json'), JSON.stringify(requests));
+    const conf = await rodar(['conferir', '--fotos', recoleta, '--dados', dados, '--data', DATA], z.fn, '2026-11-28T15:30:00Z');
+    expect(conf.stderr).toBe('');
+    expect(conf.codigo).toBe(SAIDA.ok);
+    expect(conf.stdout).toMatch(/movimentou: [1-9]/);
+    expect(conf.stdout).toMatch(/resolvido: [1-9]/);
+    const conferencia = (await store.outbox.listar()).filter((m) => m.template !== null);
+    expect(conferencia.length).toBeGreaterThan(0);
+    expect(conferencia.every((m) => m.status === 'rascunho')).toBe(true);
+    const conf2 = await rodar(['conferir', '--fotos', recoleta, '--dados', dados, '--data', DATA], z.fn, '2026-11-28T15:31:00Z');
+    expect(conf2.stdout).toContain(`já existiam: ${conferencia.length}`);
+
+    // Auditoria e segurança
+    const acoes = new Set((await store.auditoria.listar()).map((a) => a.acao));
+    for (const a of ['gerar', 'editar', 'descartar', 'aprovar', 'enviar', 'resposta', 'discordancia_aberta']) expect(acoes.has(a), a).toBe(true);
+    expect((await store.auditoria.listar()).filter((a) => a.acao === 'aprovar').every((a) => a.quem === 'gestora')).toBe(true);
+    const tudo = [
+      ...(await store.outbox.listar()).map((m) => m.corpo),
+      ...z.envios.map((e) => e.body),
+      readFileSync(join(dados, 'auditoria.json'), 'utf8'),
+    ];
+    expectSemSegredos(tudo, [...SEGREDOS_PLANTADOS, 'abc123']);
+    // Nenhuma mensagem pede para mudar o prazo (regra do guia).
+    for (const m of await store.outbox.listar()) {
+      expect(m.corpo).not.toMatch(/\b(mud|alter|prorrog|adi)\p{L}*\s+(?:\p{L}+\s+){0,3}(?:o\s+|a\s+)?prazo\b/iu);
+      expect(m.corpo).not.toMatch(/\bnov[oa]\s+(prazo|data)\b/iu);
+    }
+  });
+});
+
+function msg(extra: Partial<Mensagem> = {}): Mensagem {
+  return {
+    id: 'm1',
+    run_id: 'r',
+    canal: 'zappy',
+    destinatario: '201',
+    publico: 'interno',
+    corpo: 'x',
+    template: null,
+    status: 'rascunho',
+    enviada_em: null,
+    externa_id: null,
+    decisao_ids: ['r:solicitacao:1'],
+    regra_versao_id: 'v',
+    chave_idempotencia: 'k1',
+    ...extra,
+  };
+}
+
+const AUTOR = { usuario: 'g', em: '2026-11-28T11:00:00Z' };
+
+describe('fila (AC 2)', () => {
+  it('só rascunhos podem ser aprovados, editados ou descartados; IDs inexistentes falham', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg());
+    await s.outbox.registrar(msg({ id: 'm2', chave_idempotencia: 'k2', status: 'aprovada' }));
+    await expect(aprovar(s, ['m2'], AUTOR)).rejects.toThrow(FilaError);
+    await expect(aprovar(s, ['nao'], AUTOR)).rejects.toThrow('não encontrada');
+    await expect(descartar(s, 'm2', AUTOR)).rejects.toThrow(FilaError);
+    await expect(editar(s, 'm2', 'novo', AUTOR)).rejects.toThrow(FilaError);
+    await expect(editar(s, 'm1', '   ', AUTOR)).rejects.toThrow('vazio');
+    expect((await listarFila(s)).map((m) => m.id).sort()).toEqual(['m1', 'm2']);
+    expect(await aprovar(s, 'todas', AUTOR)).toHaveLength(1);
+    expect(await listarFila(s, false)).toHaveLength(2);
+  });
+
+  it('erros da fila no CLI são argumentos inválidos', async () => {
+    const { dados } = prepararPastas();
+    const z = zappyFalso();
+    expect((await rodar(['fila', 'aprovar', 'nao-existe', '--dados', dados], z.fn)).codigo).toBe(SAIDA.argumentos);
+    expect((await rodar(['fila', 'aprovar', '--dados', dados], z.fn)).codigo).toBe(SAIDA.argumentos);
+    expect((await rodar(['fila', 'outra', '--dados', dados], z.fn)).codigo).toBe(SAIDA.argumentos);
+    expect((await rodar(['fila', 'listar', '--dados', dados, '--confirmar'], z.fn)).codigo).toBe(SAIDA.argumentos);
+    expect((await rodar(['fila', 'listar', '--dados', dados], z.fn)).stdout).toBe('Fila vazia.\n');
+    expect((await rodar(['cobrar', '--dados', dados], z.fn)).codigo).toBe(SAIDA.argumentos);
+    expect((await rodar(['cobrar', '--help'], z.fn)).stdout).toContain('Comando respostas');
+  });
+});
+
+describe('enviar (AC 3)', () => {
+  it('falhas ficam aprovadas para reenvio; sem número não envia; código 4 com falha', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg({ status: 'aprovada' }));
+    await s.outbox.registrar(msg({ id: 'm2', chave_idempotencia: 'k2', destinatario: '212', status: 'aprovada' }));
+    const r = await enviarAprovadas({
+      store: s,
+      canal: { send: () => Promise.resolve({ ok: false, motivo: 'janela_24h', erro: 'janela fechada' }) },
+      cadastro: CADASTRO,
+      hoje: DATA,
+      agora: () => new Date('2026-11-28T11:00:00Z'),
+      usuario: 'g',
+      confirmar: true,
+    });
+    expect(r.falhas).toEqual([{ id: 'm1', destinatario: '201', motivo: 'janela_24h', erro: 'janela fechada' }]);
+    expect(r.semNumero).toEqual([{ id: 'm2', destinatario: '212' }]);
+    expect((await s.outbox.obter('m1'))?.status).toBe('aprovada');
+  });
+
+  it('avancarStatus percorre enviada → entregue → lida e aceita falha', () => {
+    expect(avancarStatus(msg({ status: 'enviada' }), 'lida').status).toBe('lida');
+    expect(avancarStatus(msg({ status: 'lida' }), 'entregue').status).toBe('lida');
+    expect(avancarStatus(msg({ status: 'entregue' }), 'falhou').status).toBe('falhou');
+    expect(avancarStatus(msg({ status: 'lida' }), 'falhou').status).toBe('lida');
+  });
+});
+
+describe('instanteSaoPaulo', () => {
+  it('data sem fuso é horário de São Paulo, independentemente do fuso da máquina', () => {
+    expect(new Date(instanteSaoPaulo('2026-11-28T10:30:00')).toISOString()).toBe('2026-11-28T13:30:00.000Z');
+    expect(new Date(instanteSaoPaulo('2026-11-28 10:30:00')).toISOString()).toBe('2026-11-28T13:30:00.000Z');
+    expect(new Date(instanteSaoPaulo('2026-11-28')).toISOString()).toBe('2026-11-28T03:00:00.000Z');
+    expect(new Date(instanteSaoPaulo('2026-11-28T10:30:00Z')).toISOString()).toBe('2026-11-28T10:30:00.000Z');
+    expect(new Date(instanteSaoPaulo('2026-11-28T10:30:00-02:00')).toISOString()).toBe('2026-11-28T12:30:00.000Z');
+  });
+});
+
+describe('textos da conferência (AC 4)', () => {
+  const item = (n: number) => ({ decisaoId: `r:solicitacao:${n}`, itemTipo: 'solicitacao' as const, itemId: String(n), situacao: 'igual' as const, empresa: `Empresa ${n}`, titulo: `Título ${n}` });
+
+  it('retorno lista até 4 itens, agradece o andamento e abre a porta para discordar', () => {
+    const t = corpoRetorno('Ana Souza', [1, 2, 3, 4, 5].map(item), 2);
+    expect(t).toMatch(/^Oi, Ana! De manhã te mandei as pendências, não tive retorno e conferi agora: seguem iguais\./);
+    expect(t).toContain('4. Empresa 4 — Título 4');
+    expect(t).not.toContain('Empresa 5');
+    expect(t).toContain('E mais 1 item.');
+    expect(t).toContain('Obrigado pelo andamento em 2 itens.');
+    expect(t).toContain('me responda aqui explicando o porquê');
+    expect(corpoRetorno('Bruno', [item(1)], 0)).toContain('a pendência, não tive retorno e conferi agora: segue igual.');
+  });
+
+  it('reconhecimento no singular e no plural', () => {
+    expect(corpoReconhecimento('Paula Lima', 1)).toBe('Oi, Paula! Conferi e vi movimentação na sua pendência de hoje. Obrigado!');
+    expect(corpoReconhecimento('Paula Lima', 6)).toBe('Oi, Paula! Conferi e vi movimentação nas suas 6 pendências de hoje. Obrigado!');
+  });
+});
