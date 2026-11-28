@@ -1,0 +1,4 @@
+[
+  { "EntID": 3001, "EmpID": 501, "EntObrigacao": "DAS", "EntTipo": "Guia", "EntDtVencimento": "20/12/2026", "EntSituacao": "Pendente", "EntRespID": 101 },
+  { "EntID": 3002, "EmpID": 502, "EntObrigacao": "DCTFWeb", "EntDtVencimento": "", "EntSituacao": "Entregue" }
+]

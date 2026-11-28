@@ -1,0 +1,15 @@
+[
+  {
+    "SolID": 9001, "EmpID": 501, "SolAssunto": "Envio do extrato bancário", "SolRespID": 101,
+    "SolDtPrazo": "20/11/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-21 09:15:00",
+    "SolInteracoes": [
+      { "IntID": 1, "IntAutorID": 101, "IntTexto": "Aguardando cliente enviar o extrato.", "IntData": "21/11/2026 09:15" },
+      { "IntID": 2, "IntAutorID": 101, "IntTexto": "Cliente mandou senha: segredo123 do portal", "IntData": "2026-11-22 10:00:00" }
+    ]
+  },
+  {
+    "SolID": 9002, "EmpID": 502, "SolAssunto": "Alteração contratual", "SolRespID": 102,
+    "SolDtPrazo": "", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-10",
+    "SolInteracoes": []
+  }
+]

@@ -1,0 +1,4 @@
+[
+  { "ProcID": 7001, "EmpID": 501, "ProcMatriz": "Abertura de empresa", "ProcPassoAtual": "Registro na Junta", "ProcRespID": 102, "ProcDtPrazo": "2026-11-15", "ProcStatus": "Em andamento" },
+  { "ProcID": 7002, "EmpID": 502, "ProcMatriz": "Encerramento", "ProcPassoAtual": null, "ProcRespID": 101, "ProcDtPrazo": "31/02/2026", "ProcStatus": "Em andamento" }
+]
