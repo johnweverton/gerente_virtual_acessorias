@@ -1,6 +1,6 @@
 # Épico 1: Núcleo do agente em modo sombra (sem credenciais externas)
 
-**Status:** Done (6/6 stories, gates PASS sobre d0e2e5c) · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
+**Status:** Done (6/6 stories, gates PASS sobre 940a57a) · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
 **PRD:** [`docs/prd/prd.md`](../../../prd/prd.md) · **Arquitetura:** [`docs/architecture/architecture.md`](../../../architecture/architecture.md)
 **Fase do roadmap:** Fase 1, parte offline (roda em paralelo à Fase 0)
 
@@ -177,12 +177,12 @@ Decisões derivadas registradas nas stories como [AUTO-DECISION]: item sem entra
 
 | Story | Status | Gate | Revisão | Chave |
 |---|---|---|---|---|
-| 1.1 | Done | PASS | d0e2e5c | [closure-key: 1.1:commit:d0e2e5c] |
-| 1.2 | Done | PASS | d0e2e5c | [closure-key: 1.2:commit:d0e2e5c] |
-| 1.3 | Done | PASS | d0e2e5c | [closure-key: 1.3:commit:d0e2e5c] |
-| 1.4 | Done | PASS | d0e2e5c | [closure-key: 1.4:commit:d0e2e5c] |
-| 1.5 | Done | PASS | d0e2e5c | [closure-key: 1.5:commit:d0e2e5c] |
-| 1.6 | Done | PASS | d0e2e5c | [closure-key: 1.6:commit:d0e2e5c] |
+| 1.1 | Done | PASS | 940a57a | [closure-key: 1.1:commit:940a57a] |
+| 1.2 | Done | PASS | 940a57a | [closure-key: 1.2:commit:940a57a] |
+| 1.3 | Done | PASS | 940a57a | [closure-key: 1.3:commit:940a57a] |
+| 1.4 | Done | PASS | 940a57a | [closure-key: 1.4:commit:940a57a] |
+| 1.5 | Done | PASS | 940a57a | [closure-key: 1.5:commit:940a57a] |
+| 1.6 | Done | PASS | 940a57a | [closure-key: 1.6:commit:940a57a] |
 
 ## 10. Rastreabilidade (verificação do @pm em primeiro plano, 2026-11-28)
 

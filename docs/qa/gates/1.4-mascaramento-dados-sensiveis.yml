@@ -3,7 +3,7 @@ story: "1.4"
 story_title: "Mascaramento de dados sensíveis"
 gate: PASS
 status_reason: >-
-  QA Loop iteração 2 (commit d0e2e5c, revisão em primeiro plano): SEC-003 resolvido com o padrão
+  QA Loop iteração 2 (commit 940a57a, revisão em primeiro plano): SEC-003 resolvido com o padrão
   credencial_rotulada (api_key=, token:, secret, chave de api; 8+ caracteres com letra e dígito), com
   13 testes positivos e negativos e idempotência. Verificação adversa: datas, CNPJ, "n/a" e "ok" não
   são mascarados. Dívida low registrada (DEBT-001): valor com várias palavras sem aspas, por exemplo
@@ -11,8 +11,8 @@ status_reason: >-
   para "senha:". Mitigação: orientar o time a não registrar credenciais em comentário. 501/501 testes,
   lint, typecheck e build verdes.
 reviewer: "Quinn (Test Architect)"
-reviewed_revision: "d0e2e5c"
-regression: "2026-11-28 em primeiro plano sobre d0e2e5c: lint, typecheck, 501/501 testes, build, CLI preview (exit 0, 0 vazamentos, 0 pedidos de mudança de prazo)"
+reviewed_revision: "940a57a"
+regression: "2026-11-28 em primeiro plano sobre 940a57a: lint, typecheck, 501/501 testes, build, CLI preview (exit 0, 0 vazamentos, 0 pedidos de mudança de prazo)"
 updated: "2026-11-28"
 iteration: 2
 debt:
