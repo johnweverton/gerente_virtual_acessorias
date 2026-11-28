@@ -1,0 +1,9 @@
+{
+  "_comentario": "Modelo com dados FICTÍCIOS. Copie para .dados/cadastro-time.json (fora do Git) e preencha com o time real. acessorias_user_id é o ID do usuário na Acessórias; lider_id é o acessorias_user_id do líder; modo_envio: sombra (não envia) ou assistido (passa pela fila de aprovação).",
+  "colaboradores": [
+    { "acessorias_user_id": "201", "whatsapp": "(11) 90000-0201", "lider_id": "210", "modo_envio": "assistido" },
+    { "acessorias_user_id": "202", "whatsapp": "5511900000202", "lider_id": "210", "modo_envio": "assistido" },
+    { "acessorias_user_id": "210", "whatsapp": "11900000210", "lider_id": null, "modo_envio": "assistido" },
+    { "acessorias_user_id": "212", "whatsapp": null, "lider_id": "210", "modo_envio": "sombra" }
+  ]
+}

@@ -5,11 +5,13 @@
  */
 import { randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { mask as maskPadrao, mensagemDeErroMascarada, type Mask } from '#src/privacy/index.js';
-import { exigirHoje } from '#src/rules/index.js';
+import { EstadoMotor, exigirHoje } from '#src/rules/index.js';
+import { FileStore, lerCadastroTime } from '#src/store/index.js';
 import { FixtureError } from './fixtures.js';
 import { RegrasError, carregarRegras, executarPreview } from './preview.js';
 import { renderJson, renderTexto } from './render.js';
@@ -54,7 +56,7 @@ export interface IoCli {
 export const AJUDA = `gerente-virtual — Gerente de Operação Virtual (Épico 1, modo sombra)
 
 Uso:
-  gerente-virtual preview --fixtures <pasta> --data YYYY-MM-DD [--regras <arquivo>] [--formato texto|json]
+  gerente-virtual preview --fixtures <pasta> --data YYYY-MM-DD [--dados <pasta>] [--regras <arquivo>] [--formato texto|json]
   gerente-virtual zappy conexoes
   gerente-virtual zappy templates --conexao <id>
   gerente-virtual coletar --saida <pasta> [--data YYYY-MM-DD] [--completo] [--formato texto|json]
@@ -83,6 +85,9 @@ Parâmetros:
                        companies.json, departments.json e estado.json (opcionais).
                        deliveries.json, se existir, é ignorado.
   --data YYYY-MM-DD    Data de referência (fuso America/Sao_Paulo). Obrigatório.
+  --dados <pasta>      Pasta de dados do agente (ex.: .dados): o estado de cobranças vem dela,
+                       no lugar do estado.json, e o cadastro-time.json (WhatsApp, líder e modo
+                       de cada colaborador), se existir, é aplicado. Só leitura.
   --regras <arquivo>   Arquivo de regras (padrão: rules/regras.v1.json).
   --formato texto|json Formato da saída (padrão: texto).
   -h, --help           Mostra esta ajuda.
@@ -109,6 +114,8 @@ export function criarRunId(agora: Date, aleatorio: string): string {
 
 interface ArgsPreview {
   fixtures: string;
+  /** Pasta de dados do Store (Story 2.3); `null` = estado do `estado.json` das fixtures. */
+  dados: string | null;
   data: string;
   regras: string;
   formato: 'texto' | 'json';
@@ -179,6 +186,7 @@ function interpretar(argv: readonly string[]): Interpretado {
         conexao: { type: 'string' },
         saida: { type: 'string' },
         completo: { type: 'boolean' },
+        dados: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     }));
@@ -197,6 +205,7 @@ function interpretar(argv: readonly string[]): Interpretado {
       throw new ArgumentoError('"coletar" não aceita --fixtures nem --regras.');
     }
     if (valores.saida === undefined || valores.saida.trim() === '') throw new ArgumentoError('--saida é obrigatório.');
+    if (valores.dados !== undefined) throw new ArgumentoError('"coletar" não aceita --dados.');
     return {
       ajuda: false,
       comando: 'coletar',
@@ -218,7 +227,13 @@ function interpretar(argv: readonly string[]): Interpretado {
   return {
     ajuda: false,
     comando: 'preview',
-    args: { fixtures: valores.fixtures, data: valores.data, regras: valores.regras ?? REGRAS_PADRAO, formato },
+    args: {
+      fixtures: valores.fixtures,
+      dados: valores.dados ?? null,
+      data: valores.data,
+      regras: valores.regras ?? REGRAS_PADRAO,
+      formato,
+    },
   };
 }
 
@@ -231,6 +246,17 @@ function codigoDe(erro: unknown): number {
   if (erro instanceof FixtureError) return SAIDA.fixtures;
   if (erro instanceof Error && ERROS_INTEGRACAO.has(erro.name)) return SAIDA.integracao;
   return SAIDA.fixtures;
+}
+
+/** Estado e cadastro do time de uma pasta de dados existente (somente leitura). */
+async function lerPastaDeDados(pasta: string, mask: Mask) {
+  try {
+    if (!(await stat(pasta)).isDirectory()) throw new Error('não é pasta');
+  } catch {
+    throw new ArgumentoError(`Pasta de dados não encontrada: ${pasta}.`);
+  }
+  const store = await FileStore.abrir(pasta, mask);
+  return { estado: new EstadoMotor(await store.estado.listar()), cadastro: await lerCadastroTime(pasta) };
 }
 
 /** Data de hoje no fuso America/Sao_Paulo (`YYYY-MM-DD`). */
@@ -260,12 +286,14 @@ async function executarComando(
     return { texto, codigo: resultado.status === 'ok' ? SAIDA.ok : SAIDA.integracao };
   }
   const regras = await carregarRegras(resolve(cwd, r.args.regras));
+  const dados = r.args.dados === null ? undefined : await lerPastaDeDados(resolve(cwd, r.args.dados), mask);
   const resultado = await executarPreview({
     pasta: resolve(cwd, r.args.fixtures),
     data: r.args.data,
     regras,
     runId,
     mask,
+    ...(dados === undefined ? {} : { dados }),
   });
   return { texto: r.args.formato === 'json' ? renderJson(resultado) : renderTexto(resultado), codigo: SAIDA.ok };
 }

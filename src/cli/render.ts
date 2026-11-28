@@ -24,9 +24,11 @@ export function renderTexto(r: ResultadoPreview): string {
     `run_id: ${r.runId}`,
     `Data de referência: ${dataBr(r.data)} (${r.data})`,
     `Regras: ${r.regras.versao}${r.regras.provisorio ? ' (provisórias)' : ''}`,
-    r.estadoItens === null
-      ? 'Estado: estado.json ausente: estado padrão'
-      : `Estado: estado.json com ${r.estadoItens} item(ns)`,
+    r.estadoOrigem === 'dados'
+      ? `Estado: pasta de dados com ${r.estadoItens ?? 0} item(ns)`
+      : r.estadoItens === null
+        ? 'Estado: estado.json ausente: estado padrão'
+        : `Estado: estado.json com ${r.estadoItens} item(ns)`,
     FRASE_SOMBRA,
     '',
     `== Mensagens (${r.mensagens.length}) ==`,
@@ -67,7 +69,7 @@ export function estruturaJson(r: ResultadoPreview): unknown {
     run_id: r.runId,
     data: r.data,
     regras: { versao: r.regras.versao, provisorio: r.regras.provisorio },
-    estado: r.estadoItens === null ? { origem: 'padrao', itens: 0 } : { origem: 'estado.json', itens: r.estadoItens },
+    estado: { origem: r.estadoOrigem, itens: r.estadoItens ?? 0 },
     decisoes: r.decisoes.map((d) => ({
       id: d.decisao.id,
       item_tipo: d.decisao.item_tipo,

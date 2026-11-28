@@ -15,7 +15,8 @@ import {
   paraMensagem,
 } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
-import { avaliar, validarRegras, type MotivoElegibilidade, type Regras } from '#src/rules/index.js';
+import { avaliar, validarRegras, type EstadoMotor, type MotivoElegibilidade, type Regras } from '#src/rules/index.js';
+import { aplicarCadastro, type EntradaCadastroTime } from '#src/store/index.js';
 import { lerFixtures, semBom } from './fixtures.js';
 
 /** Arquivo de regras ausente ou inválido (código de saída 3). */
@@ -55,6 +56,11 @@ export interface OpcoesPreview {
   regras: Regras;
   runId: string;
   mask?: Mask;
+  /**
+   * Story 2.3 AC 5 e 8: estado vindo do Store (substitui o `estado.json` das fixtures) e,
+   * se houver, o cadastro do time mesclado sobre os colaboradores.
+   */
+  dados?: { estado: EstadoMotor; cadastro: readonly EntradaCadastroTime[] | null };
 }
 
 export interface DecisaoPreview {
@@ -83,6 +89,8 @@ export interface ResultadoPreview {
   regras: Regras;
   /** Itens no `estado.json`, ou `null` quando o arquivo não existe (estado padrão). */
   estadoItens: number | null;
+  /** De onde veio o estado: `estado.json` das fixtures, pasta de dados (`--dados`) ou padrão. */
+  estadoOrigem: 'estado.json' | 'dados' | 'padrao';
   decisoes: DecisaoPreview[];
   mensagens: MensagemPreview[];
   naoCobrados: ItemResumo[];
@@ -97,7 +105,15 @@ const NAO_COBRADAS: readonly Situacao[] = ['acompanhada', 'orgao_publico_protoco
 
 export async function executarPreview(opcoes: OpcoesPreview): Promise<ResultadoPreview> {
   const mask = opcoes.mask ?? maskPadrao;
-  const dados = await lerFixtures(opcoes.pasta, mask);
+  const fixtures = await lerFixtures(opcoes.pasta, mask);
+  const cadastro = opcoes.dados?.cadastro ?? null;
+  const dados = {
+    ...fixtures,
+    estado: opcoes.dados === undefined ? fixtures.estado : opcoes.dados.estado,
+    colaboradores: cadastro === null ? fixtures.colaboradores : aplicarCadastro(fixtures.colaboradores, cadastro),
+  };
+  const estadoOrigem: ResultadoPreview['estadoOrigem'] =
+    opcoes.dados !== undefined ? 'dados' : fixtures.estado === null ? 'padrao' : 'estado.json';
   const resultado = avaliar({
     runId: opcoes.runId,
     hoje: opcoes.data,
@@ -147,6 +163,7 @@ export async function executarPreview(opcoes: OpcoesPreview): Promise<ResultadoP
     data: opcoes.data,
     regras: opcoes.regras,
     estadoItens: dados.estado === null ? null : dados.estado.tamanho,
+    estadoOrigem,
     decisoes: av.map((a) => ({
       decisao: { ...a.decisao, justificativa: mask(a.decisao.justificativa) },
       destinatarios: a.destinatarios,
