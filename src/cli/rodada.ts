@@ -23,7 +23,7 @@ import {
   type PreClassificar,
 } from '#src/rodada/index.js';
 import type { Regras } from '#src/rules/index.js';
-import { CadastroTimeError, FileStore, comTrava, lerCadastroTime } from '#src/store/index.js';
+import { CadastroTimeError, FileStore, comTrava, lerCadastroTime, type ChaveValorRepository } from '#src/store/index.js';
 import { ArgumentoError } from './erros.js';
 
 export const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir']);
@@ -39,7 +39,7 @@ export interface ContextoRodada {
   carregarRegras: (caminho: string) => Promise<Regras>;
   regrasPadrao: string;
   /** Monta o pré-classificador LLM (só quando `--classificador llm`). */
-  preClassificadorLlm: (regras: Regras) => Promise<PreClassificar | undefined>;
+  preClassificadorLlm: (regras: Regras, cache?: ChaveValorRepository) => Promise<PreClassificar | undefined>;
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/u;
@@ -61,6 +61,7 @@ function opcoes(argv: readonly string[]) {
         todas: { type: 'boolean' },
         texto: { type: 'string' },
         confirmar: { type: 'boolean' },
+        liberar: { type: 'string', multiple: true },
       },
     });
   } catch (erro) {
@@ -121,9 +122,10 @@ export async function executarRodada(comando: string, argv: readonly string[], c
       const dados = await pastaExistente(ctx.cwd, v.dados, 'dados');
       const regras = await ctx.carregarRegras(resolve(ctx.cwd, v.regras ?? ctx.regrasPadrao));
       const hoje = dataDaFoto(fotos, v.data, ctx.hoje);
-      const pre = classificador === 'llm' ? await ctx.preClassificadorLlm(regras) : undefined;
       return await comTrava(dados, async () => {
         const store = await FileStore.abrir(dados, ctx.mask);
+        // Cache de classificação no kv do Store (Story 2.4 AC 4): só reclassifica o que mudou.
+        const pre = classificador === 'llm' ? await ctx.preClassificadorLlm(regras, store.kv) : undefined;
         const r = await cobrar({
           fotos,
           store,
@@ -190,7 +192,7 @@ export async function executarRodada(comando: string, argv: readonly string[], c
     }
 
     if (comando === 'enviar') {
-      permitir(comando, v, ['dados', 'confirmar', 'usuario']);
+      permitir(comando, v, ['dados', 'confirmar', 'usuario', 'liberar']);
       if (positionals.length > 0) throw new ArgumentoError(`Argumentos inesperados: ${positionals.join(' ')}.`);
       const dados = await pastaExistente(ctx.cwd, v.dados, 'dados');
       const confirmar = v.confirmar === true;
@@ -200,7 +202,7 @@ export async function executarRodada(comando: string, argv: readonly string[], c
         const canal = confirmar
           ? ZappyChannel.doAmbiente(ctx.env, ctx.fetch)
           : { send: () => Promise.reject(new Error('prévia não envia')) };
-        const r = await enviarAprovadas({ store, canal, cadastro, hoje: ctx.hoje, agora: ctx.agora, usuario, confirmar });
+        const r = await enviarAprovadas({ store, canal, cadastro, hoje: ctx.hoje, agora: ctx.agora, usuario, confirmar, liberar: v.liberar ?? [] });
         return { texto: renderEnvio(r), codigo: r.falhas.length > 0 ? 4 : 0 };
       });
     }

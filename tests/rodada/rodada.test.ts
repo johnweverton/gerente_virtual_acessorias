@@ -9,6 +9,7 @@ import {
   instanteSaoPaulo,
   aprovar,
   avancarStatus,
+  chaveEnviando,
   corpoReconhecimento,
   corpoRetorno,
   descartar,
@@ -165,8 +166,8 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
         .flatMap((m) => m.decisao_ids.map((d) => d.split(':')))
         .filter((p) => p[1] === 'solicitacao')
         .map((p) => p[2]);
-    const comentada = solicitacoesDe('204')[0];
-    const concluida = solicitacoesDe('201')[0];
+    // 204: um item comentado e outro concluído. 201 discordou: seus itens estão em validação.
+    const [comentada, concluida] = solicitacoesDe('204');
     expect(comentada).toBeDefined();
     expect(concluida).toBeDefined();
     for (const r of requests) {
@@ -179,8 +180,13 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
     expect(conf.codigo).toBe(SAIDA.ok);
     expect(conf.stdout).toMatch(/movimentou: [1-9]/);
     expect(conf.stdout).toMatch(/resolvido: [1-9]/);
+    // QA REGRA-001: quem discordou não recebe retorno pelos itens em validação.
+    expect(conf.stdout).toMatch(/em_validacao: [1-9]/);
     const conferencia = (await store.outbox.listar()).filter((m) => m.template !== null);
     expect(conferencia.length).toBeGreaterThan(0);
+    expect(conferencia.some((m) => m.destinatario === '201')).toBe(false);
+    // 204 teve os dois itens andando: recebe reconhecimento, não retorno.
+    expect(conferencia.find((m) => m.destinatario === '204')?.template).toBe('reconhecimento');
     expect(conferencia.every((m) => m.status === 'rascunho')).toBe(true);
     const conf2 = await rodar(['conferir', '--fotos', recoleta, '--dados', dados, '--data', DATA], z.fn, '2026-11-28T15:31:00Z');
     expect(conf2.stdout).toContain(`já existiam: ${conferencia.length}`);
@@ -269,6 +275,47 @@ describe('enviar (AC 3)', () => {
     expect(r.falhas).toEqual([{ id: 'm1', destinatario: '201', motivo: 'janela_24h', erro: 'janela fechada' }]);
     expect(r.semNumero).toEqual([{ id: 'm2', destinatario: '212' }]);
     expect((await s.outbox.obter('m1'))?.status).toBe('aprovada');
+  });
+
+  it('ENVIO-001: envio interrompido fica pendente de verificação e só sai de novo com --liberar', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg({ status: 'aprovada' }));
+    const base = { store: s, cadastro: CADASTRO, hoje: DATA, agora: () => new Date('2026-11-28T11:00:00Z'), usuario: 'g', confirmar: true };
+    // O processo "cai" durante o envio (a exceção escapa antes de gravar "enviada").
+    await expect(enviarAprovadas({ ...base, canal: { send: () => Promise.reject(new Error('queda')) } })).rejects.toThrow('queda');
+    let envios = 0;
+    const canal = {
+      send: () => {
+        envios++;
+        return Promise.resolve({ ok: true as const, externaId: 'z9' });
+      },
+    };
+    const pendente = await enviarAprovadas({ ...base, canal });
+    expect(pendente.pendentes).toEqual([{ id: 'm1', destinatario: '201' }]);
+    expect(envios).toBe(0);
+    const previa = await enviarAprovadas({ ...base, confirmar: false, canal });
+    expect(previa.pendentes).toHaveLength(1);
+    const liberado = await enviarAprovadas({ ...base, canal, liberar: ['m1'] });
+    expect(liberado.enviadas).toEqual([{ id: 'm1', destinatario: '201' }]);
+    expect(envios).toBe(1);
+    expect((await s.outbox.obter('m1'))?.status).toBe('enviada');
+    expect((await s.auditoria.listar()).some((a) => a.acao === 'liberar_envio')).toBe(true);
+    expect(await s.kv.obter(chaveEnviando('m1'))).toBe(false);
+  });
+
+  it('falha respondida pelo canal não deixa marcador (pode reenviar)', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg({ status: 'aprovada' }));
+    await enviarAprovadas({
+      store: s,
+      canal: { send: () => Promise.resolve({ ok: false, motivo: 'retentavel', erro: 'HTTP 500' }) },
+      cadastro: CADASTRO,
+      hoje: DATA,
+      agora: () => new Date('2026-11-28T11:00:00Z'),
+      usuario: 'g',
+      confirmar: true,
+    });
+    expect(await s.kv.obter(chaveEnviando('m1'))).toBe(false);
   });
 
   it('avancarStatus percorre enviada → entregue → lida e aceita falha', () => {

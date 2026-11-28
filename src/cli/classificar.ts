@@ -10,7 +10,7 @@ import {
   type ChamadaModelo,
 } from '#src/ia/index.js';
 import type { Mask } from '#src/privacy/index.js';
-import { HeuristicCommentClassifier, type CommentClassifier, type Regras } from '#src/rules/index.js';
+import { HeuristicCommentClassifier, isElegivel, type CommentClassifier, type Regras } from '#src/rules/index.js';
 import type { ChaveValorRepository } from '#src/store/index.js';
 
 export interface ContextoClassificacao {
@@ -26,6 +26,8 @@ export interface ContextoClassificacao {
 }
 
 export type PreClassificador = (dados: {
+  /** Data de referência (`YYYY-MM-DD`): só solicitações elegíveis nessa data vão ao modelo. */
+  hoje: string;
   solicitacoes: readonly Solicitacao[];
   interacoes: readonly Interacao[];
   colaboradores: readonly Colaborador[];
@@ -44,7 +46,9 @@ export function preClassificadorLlm(ctx: ContextoClassificacao): PreClassificado
     }
   }
   const chamadaFinal = chamada;
-  return async ({ solicitacoes, interacoes, colaboradores }) => {
+  return async ({ hoje, solicitacoes, interacoes, colaboradores }) => {
+    // CUSTO-001: só vai ao modelo o que o motor pode cobrar (atrasado ou sem prazo, não encerrado).
+    const elegiveis = solicitacoes.filter((s) => isElegivel(s, hoje, ctx.regras.status_encerrados.solicitacao));
     const llm = new LlmCommentClassifier({
       chamada: chamadaFinal,
       modelo,
@@ -54,7 +58,7 @@ export function preClassificadorLlm(ctx: ContextoClassificacao): PreClassificado
       ...(ctx.cache === undefined ? {} : { cache: ctx.cache }),
     });
     const { resultados, metricas } = await llm.classificarLote(
-      solicitacoes.map((s) => s.id),
+      elegiveis.map((s) => s.id),
       interacoes,
     );
     const classificador = new PrecomputedCommentClassifier(resultados, new HeuristicCommentClassifier(ctx.regras, colaboradores));

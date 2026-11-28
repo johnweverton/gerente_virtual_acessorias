@@ -236,7 +236,7 @@ describe('ZappyChannel.fetchInbound (AC 1)', () => {
       { externaId: '3', de: '5511900000201', texto: 'resposta 3 senha: [REDACTED]', recebidaEm: '2026-11-27T13:00:00.000Z', respostaA: 'z1' },
     ]);
     expect(f.urls.filter((u) => u.includes('/api/contacts/10'))).toHaveLength(1);
-    expect(f.urls[0]).toBe(`${BASE}/api/messages?dateFrom=2026-11-27&page=1&pageSize=3`);
+    expect(f.urls[0]).toBe(`${BASE}/api/messages?dateFrom=2026-11-26&page=1&pageSize=3`);
     expect(f.urls.some((u) => u.includes('page=3'))).toBe(false);
   });
 });

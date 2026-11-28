@@ -21,7 +21,12 @@ export interface OpcoesEnviar {
   agora: () => Date;
   usuario: string;
   confirmar: boolean;
+  /** IDs conferidos manualmente no Zappy que podem ser reenviados (limpa o marcador `enviando`). */
+  liberar?: readonly string[];
 }
+
+/** Marcador gravado antes de chamar o canal (QA ENVIO-001). */
+export const chaveEnviando = (mensagemId: string) => `enviando:${mensagemId}`;
 
 export interface ResultadoEnviar {
   confirmado: boolean;
@@ -29,23 +34,34 @@ export interface ResultadoEnviar {
   enviadas: { id: string; destinatario: string }[];
   falhas: { id: string; destinatario: string; motivo: string; erro: string }[];
   semNumero: { id: string; destinatario: string }[];
+  /** Envio interrompido no meio (o processo caiu): pode ter saído. Conferir no Zappy antes de liberar. */
+  pendentes: { id: string; destinatario: string }[];
   statusAtualizados: number;
 }
 
 export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar> {
   const numeros = new Map(o.cadastro.map((e) => [e.acessorias_user_id, e]));
   const aprovadas = (await o.store.outbox.listar()).filter((m) => m.status === 'aprovada');
-  const r: ResultadoEnviar = { confirmado: o.confirmar, enviadas: [], falhas: [], semNumero: [], statusAtualizados: 0 };
+  const r: ResultadoEnviar = { confirmado: o.confirmar, enviadas: [], falhas: [], semNumero: [], pendentes: [], statusAtualizados: 0 };
+  for (const id of o.liberar ?? []) {
+    await o.store.kv.salvar(chaveEnviando(id), false);
+    await o.store.auditoria.registrar({ em: o.agora().toISOString(), quem: o.usuario, acao: 'liberar_envio', mensagemId: id });
+  }
   for (const m of aprovadas) {
     const pessoa = numeros.get(m.destinatario);
     if (pessoa?.whatsapp === null || pessoa?.whatsapp === undefined || pessoa.modo_envio !== 'assistido') {
       r.semNumero.push({ id: m.id, destinatario: m.destinatario });
       continue;
     }
+    if ((await o.store.kv.obter(chaveEnviando(m.id))) === true) {
+      r.pendentes.push({ id: m.id, destinatario: m.destinatario });
+      continue;
+    }
     if (!o.confirmar) {
       r.enviadas.push({ id: m.id, destinatario: m.destinatario });
       continue;
     }
+    await o.store.kv.salvar(chaveEnviando(m.id), true);
     const resultado = await o.canal.send({
       mensagemId: m.id,
       para: pessoa.whatsapp,
@@ -57,12 +73,15 @@ export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar>
     if (!resultado.ok) {
       r.falhas.push({ id: m.id, destinatario: m.destinatario, motivo: resultado.motivo ?? 'retentavel', erro: resultado.erro });
       await o.store.auditoria.registrar({ em, quem: o.usuario, acao: 'falha_envio', mensagemId: m.id, detalhe: resultado.erro });
+      // O canal respondeu com falha: a mensagem não saiu e pode ser reenviada.
+      await o.store.kv.salvar(chaveEnviando(m.id), false);
       continue;
     }
     const enviada = transicionar(m, 'enviada', { externaId: resultado.externaId, em });
     await o.store.outbox.salvar(enviada);
     await aplicarEnvio(o.store, enviada, o.hoje);
     await o.store.auditoria.registrar({ em, quem: o.usuario, acao: 'enviar', mensagemId: m.id });
+    await o.store.kv.salvar(chaveEnviando(m.id), false);
     r.enviadas.push({ id: m.id, destinatario: m.destinatario });
   }
   if (o.confirmar) r.statusAtualizados = await atualizarStatusEntrega(o.store, o.canal);
@@ -111,6 +130,13 @@ export function renderEnvio(r: ResultadoEnviar): string {
   if (r.falhas.length > 0) l.push(`Falhas: ${r.falhas.length}`, ...r.falhas.map((f) => `  ${f.id} → ${f.destinatario}: ${f.motivo} — ${f.erro}`));
   if (r.semNumero.length > 0) {
     l.push(`Sem WhatsApp ou em modo sombra no cadastro (não enviadas): ${r.semNumero.length}`, ...r.semNumero.map((s) => `  ${s.id} → ${s.destinatario}`));
+  }
+  if (r.pendentes.length > 0) {
+    l.push(
+      `Pendentes de verificação (um envio anterior foi interrompido e pode ter saído): ${r.pendentes.length}`,
+      ...r.pendentes.map((p) => `  ${p.id} → ${p.destinatario}`),
+      '  Confira no Zappy. Se a mensagem não chegou, reenvie com: enviar --confirmar --liberar <id>',
+    );
   }
   if (r.confirmado) l.push(`Status de entrega atualizados: ${r.statusAtualizados}`);
   return `${l.join('\n')}\n`;

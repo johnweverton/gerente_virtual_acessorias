@@ -66,6 +66,18 @@ Uso:
   gerente-virtual zappy templates --conexao <id>
   gerente-virtual coletar --saida <pasta> [--data YYYY-MM-DD] [--completo] [--formato texto|json]
   gerente-virtual respostas --dados <pasta> [--data YYYY-MM-DD] [--formato texto|json]
+  gerente-virtual cobrar --fotos <pasta> --dados <pasta> [--classificador heuristica|llm] [--data YYYY-MM-DD]
+  gerente-virtual fila listar|ver <id>|aprovar <id...>|aprovar --todas|editar <id> --texto <arquivo>|descartar <id> --dados <pasta>
+  gerente-virtual enviar --dados <pasta> [--confirmar] [--liberar <id>]
+  gerente-virtual conferir --fotos <pasta> --dados <pasta> [--data YYYY-MM-DD]
+
+Rodada assistida (cobrar, fila, enviar, conferir):
+  "cobrar" gera as cobranças do dia como rascunho na fila (nada é enviado); "fila" revisa,
+  edita, aprova ou descarta; "enviar" mostra a prévia e, com --confirmar, envia pelo Zappy só
+  as aprovadas; "conferir" compara a recoleta do meio-dia e gera retorno ou reconhecimento.
+  Exige <dados>/cadastro-time.json. Itens com discordância aberta não são cobrados. Um envio
+  interrompido fica "pendente de verificação" até ser liberado com --liberar <id>. O modo
+  automático não está disponível. Ações da fila registram --usuario (ou GERENTE_USUARIO).
 
 Comando respostas:
   Busca no Zappy as respostas do time (desde o último processamento, ou desde --data),
@@ -339,13 +351,14 @@ async function executarComando(
       hoje: hojeSaoPaulo(agora()),
       carregarRegras,
       regrasPadrao: REGRAS_PADRAO,
-      preClassificadorLlm: async (regras) => {
+      preClassificadorLlm: async (regras, cache) => {
         const { preClassificadorLlm } = await import('./classificar.js');
         return preClassificadorLlm({
           env,
           regras,
           mask,
           avisar: io.stderr,
+          ...(cache === undefined ? {} : { cache }),
           ...(io.chamadaModelo === undefined ? {} : { chamada: io.chamadaModelo }),
         });
       },

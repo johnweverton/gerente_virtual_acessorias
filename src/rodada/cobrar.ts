@@ -11,6 +11,8 @@ import { aplicarCadastro, type EntradaCadastroTime, type Store } from '#src/stor
 import type { Colaborador, Interacao, Solicitacao } from '#src/domain/index.js';
 
 export type PreClassificar = (dados: {
+  /** Data de referência (`YYYY-MM-DD`): só solicitações elegíveis nessa data vão ao modelo. */
+  hoje: string;
   solicitacoes: readonly Solicitacao[];
   interacoes: readonly Interacao[];
   colaboradores: readonly Colaborador[];
@@ -47,7 +49,7 @@ export async function cobrar(o: OpcoesCobrar): Promise<ResultadoCobrar> {
   const pre =
     o.preClassificar === undefined
       ? undefined
-      : await o.preClassificar({ solicitacoes: fotos.solicitacoes, interacoes: fotos.interacoes, colaboradores });
+      : await o.preClassificar({ hoje: o.hoje, solicitacoes: fotos.solicitacoes, interacoes: fotos.interacoes, colaboradores });
   const avaliacao = avaliar({
     runId: o.runId,
     hoje: o.hoje,

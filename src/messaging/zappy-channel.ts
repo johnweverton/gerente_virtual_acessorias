@@ -458,7 +458,9 @@ export class ZappyChannel implements MessageChannel {
   async fetchInbound(since: Date, opcoes: { tamanhoPagina?: number; maxPaginas?: number } = {}): Promise<InboundMessage[]> {
     const tamanho = opcoes.tamanhoPagina ?? 100;
     const maxPaginas = opcoes.maxPaginas ?? 50;
-    const desde = since.toISOString().slice(0, 10);
+    // Um dia antes (QA OBS-003): `dateFrom` é uma data sem fuso e o servidor pode interpretá-la em
+    // São Paulo; o corte exato continua sendo o filtro por `createdAt >= since` abaixo.
+    const desde = new Date(since.getTime() - 86_400_000).toISOString().slice(0, 10);
     const recebidas: InboundMessage[] = [];
     const numeros = new Map<string, string | null>();
     for (let pagina = 1; pagina <= maxPaginas; pagina++) {

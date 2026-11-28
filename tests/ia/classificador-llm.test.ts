@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SAIDA, main } from '#src/cli/index.js';
@@ -19,7 +20,7 @@ import {
   type PedidoClassificacao,
 } from '#src/ia/index.js';
 import { mask } from '#src/privacy/index.js';
-import { HeuristicCommentClassifier, validarRegras } from '#src/rules/index.js';
+import { HeuristicCommentClassifier, isElegivel, validarRegras } from '#src/rules/index.js';
 import { InMemoryStore } from '#src/store/index.js';
 import { SEGREDOS_PLANTADOS, expectSemSegredos } from '../helpers/secret-scan.js';
 
@@ -252,6 +253,31 @@ describe('preview --classificador (AC 7, 9)', () => {
     expect(Number(json.classificacao.chamadas)).toBe(c.pedidos.length);
     const texto = await rodar([...base, '--classificador', 'llm'], { chamadaModelo: c.fn });
     expect(texto.stdout).toMatch(/^Classificação: tipo=llm, modelo=injetado/m);
+  });
+
+  it('CUSTO-001: só solicitações elegíveis (atrasadas ou sem prazo, não encerradas) vão ao modelo', async () => {
+    // Nas fixtures as não elegíveis não têm comentário: a cópia dá um comentário a uma solicitação encerrada.
+    const pasta = mkdtempSync(join(tmpdir(), 'gv-custo-'));
+    cpSync(FIXTURES, pasta, { recursive: true });
+    const requests = JSON.parse(readFileSync(join(pasta, 'requests.json'), 'utf8')) as Record<string, unknown>[];
+    const encerrada = requests.find((r) => r.SolStatus === 'Concluída');
+    if (encerrada === undefined) throw new Error('fixture sem solicitação concluída');
+    encerrada.SolInteracoes = [{ IntID: 777, IntAutorID: 201, IntTexto: 'Concluído e arquivado.', IntData: '27/11/2026 09:00' }];
+    writeFileSync(join(pasta, 'requests.json'), JSON.stringify(requests));
+    const base = ['preview', '--fixtures', pasta, '--data', '2026-11-28'];
+    const dados = await lerFixtures(pasta);
+    const comComentario = new Set(dados.interacoes.map((i) => i.solicitacao_id));
+    const elegiveis = dados.solicitacoes.filter((s) => comComentario.has(s.id) && isElegivel(s, '2026-11-28', regras.status_encerrados.solicitacao));
+    const naoElegiveis = dados.solicitacoes.filter((s) => comComentario.has(s.id) && !elegiveis.includes(s));
+    expect(naoElegiveis.length).toBeGreaterThan(0);
+    const c = chamadaFalsa(() => ({ situacao: 'nenhuma', quem_trava_id: null, protocolo: null, proxima_data: null, evidencias: [] }));
+    const r = await rodar([...base, '--classificador', 'llm', '--formato', 'json'], { chamadaModelo: c.fn });
+    expect((JSON.parse(r.stdout) as { classificacao: { itens: number } }).classificacao.itens).toBe(elegiveis.length);
+    expect(c.pedidos).toHaveLength(elegiveis.length);
+    const enviados = new Set(c.pedidos.flatMap((p) => (JSON.parse(p.usuario) as { comentarios: { id: string }[] }).comentarios.map((x) => x.id)));
+    for (const s of naoElegiveis) {
+      for (const i of dados.interacoes.filter((x) => x.solicitacao_id === s.id)) expect(enviados.has(i.id), `${s.id}/${i.id}`).toBe(false);
+    }
   });
 
   it('llm sem ANTHROPIC_API_KEY: avisa e segue com a heurística', async () => {

@@ -74,6 +74,8 @@ export interface OpcoesPreview {
    * classificador síncrono que o motor vai usar, com um resumo para a saída.
    */
   preClassificar?: (dados: {
+    /** Data de referência (`YYYY-MM-DD`): só solicitações elegíveis nessa data vão ao modelo. */
+    hoje: string;
     solicitacoes: readonly Solicitacao[];
     interacoes: readonly Interacao[];
     colaboradores: readonly Colaborador[];
@@ -137,6 +139,7 @@ export async function executarPreview(opcoes: OpcoesPreview): Promise<ResultadoP
     opcoes.preClassificar === undefined
       ? undefined
       : await opcoes.preClassificar({
+          hoje: opcoes.data,
           solicitacoes: dados.solicitacoes,
           interacoes: dados.interacoes,
           colaboradores: dados.colaboradores,

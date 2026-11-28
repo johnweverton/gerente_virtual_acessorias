@@ -5,7 +5,9 @@
  * - `resolvido`: o status está entre os encerrados das regras;
  * - `movimentou`: houve comentário depois do envio da cobrança;
  * - `igual`: nada mudou;
- * - `sem_dados`: o item não veio na recoleta (não entra na mensagem).
+ * - `sem_dados`: o item não veio na recoleta (não entra na mensagem);
+ * - `em_validacao`: a pessoa discordou e o gestor ainda não decidiu (FR-15): o item não é cobrado
+ *   nem agradecido até a decisão (QA REGRA-001).
  * Por pessoa: com algum item `igual`, gera um **retorno** listando-os (e agradece o que andou);
  * se tudo andou, gera um **reconhecimento**. As mensagens entram na fila como `rascunho`.
  * A conferência olha a Acessórias, não a conversa (princípio P2).
@@ -17,7 +19,7 @@ import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { isEncerrado, type Regras } from '#src/rules/index.js';
 import { aplicarCadastro, itemDaDecisao, type EntradaCadastroTime, type Store } from '#src/store/index.js';
 
-export type SituacaoConferencia = 'resolvido' | 'movimentou' | 'igual' | 'sem_dados';
+export type SituacaoConferencia = 'resolvido' | 'movimentou' | 'igual' | 'sem_dados' | 'em_validacao';
 
 export interface ItemConferido {
   decisaoId: string;
@@ -100,7 +102,7 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
   const cat = catalogo(recoleta.solicitacoes, recoleta.processos, recoleta.empresas);
   const resultado: ResultadoConferir = {
     cobrancasConferidas: 0,
-    porSituacao: { resolvido: 0, movimentou: 0, igual: 0, sem_dados: 0 },
+    porSituacao: { resolvido: 0, movimentou: 0, igual: 0, sem_dados: 0, em_validacao: 0 },
     criadas: [],
     jaExistentes: 0,
   };
@@ -128,9 +130,10 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
     for (const d of m.decisao_ids) {
       const item = itemDaDecisao(d);
       if (item === null) continue;
-      const s = situacao(item.itemTipo, item.itemId, m.enviada_em ?? '');
+      const emValidacao = (await o.store.estado.obter(item.itemTipo, item.itemId))?.discordanciaAberta === true;
+      const s = emValidacao ? 'em_validacao' : situacao(item.itemTipo, item.itemId, m.enviada_em ?? '');
       resultado.porSituacao[s]++;
-      if (s === 'sem_dados') continue;
+      if (s === 'sem_dados' || s === 'em_validacao') continue;
       const desc = descreverItem(item.itemTipo, item.itemId, cat);
       itens.push({ decisaoId: d, ...item, situacao: s, empresa: mask(desc.empresa), titulo: mask(desc.titulo) });
     }
