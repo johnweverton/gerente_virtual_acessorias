@@ -42,6 +42,35 @@ describe('mask: positivos (AC 1, 2)', () => {
     expect(mask(entrada)).toBe(esperado);
   });
 
+  it.each([
+    // SEC-001: pontuação e fechamento que pertencem ao texto continuam na saída.
+    ['Guia do Simples Nacional (senha do portal: abc123)', `Guia do Simples Nacional (senha do portal: ${R})`],
+    ['Guia (senha do portal: Simples#Fict2026)', `Guia (senha do portal: ${R})`],
+    ['[senha: abc123]', `[senha: ${R}]`],
+    ['{senha: abc123}', `{senha: ${R}}`],
+    ['senha: abc123, enviar', `senha: ${R}, enviar`],
+    ['senha: abc123.', `senha: ${R}.`],
+    ['senha: abc123; login ok', `senha: ${R}; login ok`],
+    ['(senha: abc123).', `(senha: ${R}).`],
+    ['senha: ab.c1,2;3 fim', `senha: ${R} fim`],
+    ['senha: abc123) sem abertura', `senha: ${R} sem abertura`],
+    ['(login: joao senha: x1)', `(login: ${R} senha: ${R})`],
+    ['Login e senha: joao / Abc123.', `Login e senha: ${R}.`],
+    ['(Login e senha: joao / Abc123)', `(Login e senha: ${R})`],
+    ['token Bearer abc.def.', `token Bearer ${R}.`],
+    // SEC-002: valor entre aspas é mascarado por inteiro.
+    ['senha: "minha senha"', `senha: ${R}`],
+    ["senha = 'minha senha secreta' ok", `senha = ${R} ok`],
+    ['password: “duas palavras”.', `password: ${R}.`],
+    ['(senha do portal: "Girassol Ventania 88")', `(senha do portal: ${R})`],
+    // SEC-003: separador verbal quando o valor parece segredo.
+    ['a senha do portal é Xyz@2026', `a senha do portal é ${R}`],
+    ['A senha é 123456.', `A senha é ${R}.`],
+    ['senha eh "abc def"', `senha eh ${R}`],
+  ])('delimita o valor: %j → %j', (entrada, esperado) => {
+    expect(mask(entrada)).toBe(esperado);
+  });
+
   it('mascara vários segredos no mesmo texto e preserva o restante', () => {
     const t = 'Oi! senha: a1 e token Bearer xyz; CPF 111.444.777-35. Obrigado.';
     expect(mask(t)).toBe(`Oi! senha: ${R} e token Bearer ${R}; CPF ${R}. Obrigado.`);
@@ -68,6 +97,9 @@ describe('mask: negativos (AC 3)', () => {
     '11111111111',
     'Senha errada, pedi para o cliente resetar',
     'Esqueci a senha',
+    'A senha é obrigatória para emitir a guia',
+    'a senha é a mesma do ano passado',
+    'Senha é inválida! Pedi outra.',
     'login do portal está bloqueado',
     'Superintendência Regional da Receita Federal',
     'Bearer',
@@ -84,6 +116,10 @@ describe('mask: propriedades', () => {
     'login: joao senha: x',
     'Login e senha: joao / Abc123',
     'Bearer abc',
+    '(senha do portal: abc123)',
+    '[senha: abc123]',
+    'senha: "minha senha"',
+    'a senha do portal é Xyz@2026',
     'CPF 111.444.777-35 e 12345678909',
     'chave a1b2c3d4e5f6a7b8c9d0e1f2a3b4',
     'texto comum',
@@ -198,10 +234,25 @@ describe('varredura de segredos da função isolada (AC 4)', () => {
     expectSemSegredos(JSON.stringify(interacoes));
   });
 
+  it('preserva o texto ao redor do segredo nas fixtures (SEC-001, SEC-002)', () => {
+    const titulo9113 = brutos.map((s) => (s as { SolID: number; SolAssunto: string })).find((s) => s.SolID === 9113);
+    expect(mask(titulo9113?.SolAssunto ?? '')).toBe(`Guia do Simples Nacional (senha do portal: ${R})`);
+    const saida = textosBrutos.map((t) => mask(t)).join('\n');
+    expect(saida).toContain(`(CPF do sócio ${R}). Senha da Receita: ${R}.`);
+  });
+
   it('o harness detecta vazamento, inclusive na forma escapada em JSON', () => {
     expect(encontrarSegredos('vazou segredo123')).toEqual(['segredo123']);
     expect(encontrarSegredos(JSON.stringify({ t: 'a"b' }), ['a"b'])).toEqual(['a"b']);
     expect(encontrarSegredos(['nada aqui'])).toEqual([]);
+  });
+
+  it('o harness detecta vazamento parcial: qualquer token do segredo com 4+ caracteres', () => {
+    const segredo = ['Girassol Ventania 88'];
+    expect(encontrarSegredos(`senha: ${R} Ventania 88"`, segredo)).toEqual(segredo);
+    expect(encontrarSegredos('"Girassol', segredo)).toEqual(segredo);
+    expect(encontrarSegredos('só o 88 sobrou', segredo)).toEqual([]);
+    expect(encontrarSegredos(`senha: ${R}`, segredo)).toEqual([]);
   });
 
   it('preserva o protocolo e o valor monetário das fixtures', () => {

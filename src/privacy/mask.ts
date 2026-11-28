@@ -66,8 +66,24 @@ export function padraoChaveApi(comprimentoMinimo = COMPRIMENTO_MINIMO_CHAVE): Pa
 const SENHA = String.raw`(?:senha|password|passwd|pwd)`;
 /** Até 3 palavras de qualificação entre "senha" e o separador (por exemplo "senha do portal:"). */
 const QUALIFICADOR = String.raw`(?:[ \t]+[\p{L}\p{N}.]+){0,3}?`;
-/** Valor: sequência sem espaços. */
-const VALOR = String.raw`([^\s]+)`;
+/** Pontuação que encerra um valor sem aspas e não faz parte dele quando aparece no fim. */
+const PONTUACAO_FINAL = String.raw`.,;)\]}`;
+/**
+ * `)`/`]`/`}` no fim do valor só pertencem a ele quando não fecham uma abertura anterior na
+ * mesma linha: em "(senha do portal: X)" o `)` é do texto, em "senha: X)" é do segredo.
+ */
+const FECHAMENTO_DO_VALOR = String.raw`(?:\)(?<!\([^()\n]*\))|\](?<!\[[^\[\]\n]*\])|\}(?<!\{[^{}\n]*\}))*`;
+/** Valor sem aspas: sem espaços, sem `.`/`,`/`;` finais e sem fechamento que pertença ao texto. */
+const SEM_ASPAS = String.raw`[^\s]*[^\s${PONTUACAO_FINAL}]${FECHAMENTO_DO_VALOR}`;
+/** Valor entre aspas: mascarado por inteiro, aspas incluídas, até a aspa de fechamento na linha. */
+const ENTRE_ASPAS = String.raw`"[^"\n]+"|'[^'\n]+'|“[^”\n]+”`;
+/** Valor de senha: entre aspas (pode ter espaços) ou sequência sem espaços. */
+const VALOR = String.raw`(${ENTRE_ASPAS}|${SEM_ASPAS})`;
+/**
+ * Separador verbal ("senha do portal é X"): só vale quando o valor parece segredo (entre aspas
+ * ou com dígito/símbolo), para não mascarar frases como "a senha é a mesma".
+ */
+const SEPARADOR = String.raw`(?:[ \t]*[:=][ \t]*|[ \t]+(?:é|eh)[ \t]+(?=["'“]|[^\s]*[0-9@#$%&*_+=]))`;
 
 /** Padrões padrão, aplicados nesta ordem. */
 export const PADROES_PADRAO: readonly PadraoMascara[] = [
@@ -75,7 +91,7 @@ export const PADROES_PADRAO: readonly PadraoMascara[] = [
     // "login e senha: joao.silva / Abc123" — mascara o par inteiro.
     nome: 'login_e_senha',
     regex: new RegExp(
-      String.raw`\b(?:login|usu[aá]rio)[ \t]*(?:e|/|&)[ \t]*${SENHA}${QUALIFICADOR}[ \t]*[:=][ \t]*([^\s/]+(?:[ \t]*/[ \t]*[^\s/]+)?)`,
+      String.raw`\b(?:login|usu[aá]rio)[ \t]*(?:e|/|&)[ \t]*${SENHA}${QUALIFICADOR}[ \t]*[:=][ \t]*((?:[^\s/]+[ \t]*/[ \t]*)?[^\s/]*[^\s/${PONTUACAO_FINAL}]${FECHAMENTO_DO_VALOR})`,
       'iu',
     ),
     grupoDoValor: 1,
@@ -84,20 +100,22 @@ export const PADROES_PADRAO: readonly PadraoMascara[] = [
     // "login: joao.silva ... senha: X" — mascara o login só quando há senha na mesma linha.
     nome: 'login_com_senha',
     regex: new RegExp(
-      String.raw`\b(?:login|usu[aá]rio|user(?:name)?)[ \t]*[:=][ \t]*([^\s,;]+)(?=[^\n]*\b${SENHA}\b)`,
+      String.raw`\b(?:login|usu[aá]rio|user(?:name)?)[ \t]*[:=][ \t]*([^\s,;]*[^\s${PONTUACAO_FINAL}])(?=[^\n]*\b${SENHA}\b)`,
       'iu',
     ),
     grupoDoValor: 1,
   },
   {
-    // "senha: abc123", "senha = abc123", "password: x", "senha do portal: x".
+    // "senha: abc123", "senha = abc123", "password: x", "senha do portal: x",
+    // 'senha: "duas palavras"', "a senha do portal é Xyz@2026".
     nome: 'senha',
-    regex: new RegExp(String.raw`\b${SENHA}\b${QUALIFICADOR}[ \t]*[:=][ \t]*${VALOR}`, 'iu'),
+    regex: new RegExp(String.raw`\b${SENHA}\b${QUALIFICADOR}${SEPARADOR}${VALOR}`, 'iu'),
     grupoDoValor: 1,
   },
   {
+    // O token não termina em "." (pontuação da frase).
     nome: 'bearer',
-    regex: /\bBearer[ \t]+([A-Za-z0-9\-._~+/]+=*)/iu,
+    regex: /\bBearer[ \t]+([A-Za-z0-9\-._~+/]*[A-Za-z0-9\-_~+/]=*)/iu,
     grupoDoValor: 1,
   },
   padraoChaveApi(),
@@ -129,7 +147,8 @@ function aplicar(texto: string, padrao: PadraoMascara, regex: RegExp, marcador: 
     if (valor === undefined || indices === undefined || valor === '' || valor === marcador) continue;
     if (padrao.validar !== undefined && !padrao.validar(valor)) continue;
     const [inicio, fim] = indices;
-    if (inicio < posicao) continue;
+    // Valor que começa no marcador já foi mascarado (idempotência, ex.: "(senha: [REDACTED])").
+    if (inicio < posicao || texto.startsWith(marcador, inicio)) continue;
     saida += texto.slice(posicao, inicio) + marcador;
     posicao = fim;
   }

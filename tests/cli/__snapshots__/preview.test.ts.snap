@@ -199,7 +199,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "04edd31b0a337f8a3b1c89efaf53ac406c7987d9bcbf6aef23b41e385692410b",
-      "corpo": "Bom dia, Ana! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.\\n\\n2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)\\n   14 dias de atraso (prazo 14/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro\\n   8 dias de atraso (prazo 20/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED]\\n   7 dias de atraso (prazo 21/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nE mais 1 item.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "Bom dia, Ana! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.\\n\\n2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)\\n   14 dias de atraso (prazo 14/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro\\n   8 dias de atraso (prazo 20/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED])\\n   7 dias de atraso (prazo 21/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nE mais 1 item.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
     },
     {
       "id": "msg-dac575a67358b00e",
@@ -355,7 +355,7 @@ Bom dia, Ana! Estes itens precisam da sua atenção hoje:
    8 dias de atraso (prazo 20/11/2026)
    Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED]
+4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED])
    7 dias de atraso (prazo 21/11/2026)
    Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
 

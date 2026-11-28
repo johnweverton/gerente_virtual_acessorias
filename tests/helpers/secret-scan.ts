@@ -2,8 +2,8 @@
  * Harness reutilizável de varredura de segredos (Story 1.4 AC 4; usado ponta a ponta na 1.6).
  *
  * `SEGREDOS_PLANTADOS` lista os segredos **fictícios** colocados nas fixtures. A varredura
- * procura cada segredo literal e também sua forma escapada em JSON, para cobrir saídas
- * em texto, JSON e mensagens de erro.
+ * procura cada segredo literal, cada token dele com 4+ caracteres (vazamento parcial) e
+ * também a forma escapada em JSON, para cobrir saídas em texto, JSON e mensagens de erro.
  */
 import { expect } from 'vitest';
 
@@ -20,12 +20,23 @@ export const SEGREDOS_PLANTADOS: readonly string[] = [
   '111.444.777-35',
   'Fict!cia-2026',
   '12345678909',
+  // senha entre aspas com espaço (solicitação 9113, SEC-002)
+  'Girassol Ventania 88',
   // título (SolAssunto) da solicitação 9113
   'Simples#Fict2026',
 ];
 
+/** Tamanho mínimo de um token do segredo para contar como vazamento parcial. */
+export const TAMANHO_MINIMO_TOKEN = 4;
+
+/**
+ * Formas procuradas: o segredo inteiro e cada token (separado por espaço) com
+ * `TAMANHO_MINIMO_TOKEN`+ caracteres, para pegar vazamento parcial como
+ * `senha: [REDACTED] Ventania 88"`; cada uma também escapada em JSON.
+ */
 function variantes(segredo: string): string[] {
-  return [...new Set([segredo, JSON.stringify(segredo).slice(1, -1)])];
+  const tokens = segredo.split(/\s+/u).filter((t) => t.length >= TAMANHO_MINIMO_TOKEN);
+  return [...new Set([segredo, ...tokens].flatMap((f) => [f, JSON.stringify(f).slice(1, -1)]))];
 }
 
 /** Segredos (da lista) encontrados em qualquer uma das saídas. */
