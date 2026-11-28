@@ -17,7 +17,7 @@ describe('fumaça: módulos de src/ importáveis via #src/*', () => {
     ]);
   });
 
-  it('domínio expõe as 8 situações e os 7 status do outbox', () => {
+  it('domínio expõe as 8 situações e os 8 status do outbox', () => {
     expect(SITUACOES).toHaveLength(8);
     expect(new Set(SITUACOES).size).toBe(8);
     expect(STATUS_MENSAGEM).toEqual([
@@ -28,6 +28,7 @@ describe('fumaça: módulos de src/ importáveis via #src/*', () => {
       'lida',
       'respondida',
       'descartada',
+      'falhou',
     ]);
   });
 

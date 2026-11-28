@@ -49,7 +49,8 @@ export type StatusMensagem =
   | 'entregue'
   | 'lida'
   | 'respondida'
-  | 'descartada';
+  | 'descartada'
+  | 'falhou';
 
 /** Lista canônica dos status do outbox. */
 export const STATUS_MENSAGEM: readonly StatusMensagem[] = [
@@ -60,6 +61,7 @@ export const STATUS_MENSAGEM: readonly StatusMensagem[] = [
   'lida',
   'respondida',
   'descartada',
+  'falhou',
 ] as const;
 
 /** Público de uma mensagem. */

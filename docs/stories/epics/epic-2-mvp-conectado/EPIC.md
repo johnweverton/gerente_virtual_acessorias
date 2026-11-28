@@ -24,7 +24,7 @@ O épico tem duas partes, separadas pela dependência de credenciais:
 
 As mesmas do Épico 1: Node 24, TypeScript strict (ESM), vitest, eslint e o alias `#src`. Mais estas:
 - **Claude:** SDK oficial `@anthropic-ai/sdk`. Modelos conforme Arq §4.3. Saída estruturada validada por schema.
-- **Credenciais:** só por variável de ambiente (`.env`, nunca versionado): `ACESSORIAS_BASE_URL`, `ACESSORIAS_TOKEN`, `ZAPPY_BASE_URL`, `ZAPPY_API_KEY`, `ZAPPY_CONNECTION_ID_TIME`, `ZAPPY_CONNECTION_ID_OFICIAL`, `ANTHROPIC_API_KEY`.
+- **Credenciais:** só por variável de ambiente (`.env`, nunca versionado): `ACESSORIAS_BASE_URL`, `ACESSORIAS_API_TOKEN`, `ZAPPY_BASE_URL`, `ZAPPY_API_KEY`, `ZAPPY_CONNECTION_ID_TIME`, `ZAPPY_CONNECTION_ID_OFICIAL`, `ANTHROPIC_API_KEY`.
 - **Estado local da Parte A:** `Store` com implementação em arquivos JSON (`.dados/`, no `.gitignore`). O adaptador Supabase entra na 2.7, atrás da mesma interface.
 
 ## 4. Stories

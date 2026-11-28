@@ -17,10 +17,18 @@ export interface OutboundMessage {
   chaveIdempotencia: string;
 }
 
+/**
+ * Motivo de uma falha de envio (Story 2.1):
+ * - `retentavel`: rede, 429 ou 5xx — pode tentar de novo;
+ * - `definitiva`: 4xx, destinatário inválido ou resposta sem ID — não adianta repetir;
+ * - `janela_24h`: API Oficial com a janela de 24h fechada — só template resolve.
+ */
+export type MotivoFalhaEnvio = 'retentavel' | 'definitiva' | 'janela_24h';
+
 /** Resultado de `send`: sucesso com ID externo ou falha (a mensagem continua reenviável). */
 export type SendResult =
   | { ok: true; externaId: string }
-  | { ok: false; erro: string };
+  | { ok: false; erro: string; motivo?: MotivoFalhaEnvio };
 
 /** Mensagem recebida (resposta de colaborador ou cliente). */
 export interface InboundMessage {

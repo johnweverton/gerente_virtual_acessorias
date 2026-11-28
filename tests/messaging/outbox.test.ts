@@ -45,6 +45,10 @@ const VALIDAS: [StatusMensagem, StatusMensagem][] = [
   ['enviada', 'entregue'],
   ['entregue', 'lida'],
   ['lida', 'respondida'],
+  // Story 2.1: falha de entrega depois do envio e reaprovação para reenvio.
+  ['enviada', 'falhou'],
+  ['entregue', 'falhou'],
+  ['falhou', 'aprovada'],
 ];
 
 describe('máquina de estados do outbox (AC 4)', () => {
@@ -58,9 +62,9 @@ describe('máquina de estados do outbox (AC 4)', () => {
     STATUS_MENSAGEM.filter((para) => !VALIDAS.some(([a, b]) => a === de && b === para)).map((para) => [de, para] as const),
   );
 
-  it('cobre todas as 49 combinações (6 válidas, 43 inválidas)', () => {
-    expect(invalidas).toHaveLength(43);
-    expect(Object.values(TRANSICOES).flat()).toHaveLength(6);
+  it('cobre todas as 64 combinações (9 válidas, 55 inválidas)', () => {
+    expect(invalidas).toHaveLength(55);
+    expect(Object.values(TRANSICOES).flat()).toHaveLength(9);
   });
 
   it.each(invalidas)('%s → %s lança TransicaoInvalidaError', (de, para) => {

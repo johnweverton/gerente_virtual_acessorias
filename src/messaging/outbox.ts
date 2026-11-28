@@ -6,15 +6,20 @@
 import { createHash } from 'node:crypto';
 import type { DataHoraISO, Mensagem, StatusMensagem } from '#src/domain/index.js';
 
-/** Transições válidas (Arq §4.5): fluxo linear + `rascunho → descartada`. */
+/**
+ * Transições válidas (Arq §4.5): fluxo linear + `rascunho → descartada`.
+ * Story 2.1: a entrega pode falhar depois do envio (`enviada|entregue → falhou`, ex.: janela de 24h);
+ * `falhou → aprovada` permite reaprovar para reenvio.
+ */
 export const TRANSICOES: Readonly<Record<StatusMensagem, readonly StatusMensagem[]>> = {
   rascunho: ['aprovada', 'descartada'],
   aprovada: ['enviada'],
-  enviada: ['entregue'],
-  entregue: ['lida'],
+  enviada: ['entregue', 'falhou'],
+  entregue: ['lida', 'falhou'],
   lida: ['respondida'],
   respondida: [],
   descartada: [],
+  falhou: ['aprovada'],
 };
 
 export class TransicaoInvalidaError extends Error {
