@@ -178,9 +178,10 @@ describe('conversão para o domínio (AC 5)', () => {
 describe('varredura de segredos da função isolada (AC 4)', () => {
   const fixtures = ['../fixtures/acessorias/requests.json', '../fixtures/preview/requests.json'];
   const brutos = fixtures.flatMap((f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')) as unknown[]);
-  const textosBrutos = brutos.flatMap((s) =>
-    ((s as { SolInteracoes?: { IntTexto: string }[] }).SolInteracoes ?? []).map((i) => i.IntTexto),
-  );
+  const textosBrutos = brutos.flatMap((s) => {
+    const sol = s as { SolAssunto: string; SolInteracoes?: { IntTexto: string }[] };
+    return [sol.SolAssunto, ...(sol.SolInteracoes ?? []).map((i) => i.IntTexto)];
+  });
 
   it('as fixtures de fato contêm todos os segredos plantados (controle do harness)', () => {
     expect(encontrarSegredos(textosBrutos)).toEqual([...SEGREDOS_PLANTADOS]);

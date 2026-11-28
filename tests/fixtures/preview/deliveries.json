@@ -1,0 +1,4 @@
+[
+  { "EntID": 8101, "EmpID": 501, "EntObrigacao": "DAS - Simples Nacional", "EntTipo": "Guia", "EntDtVencimento": "20/11/2026", "EntSituacao": "Pendente", "EntRespID": 201 },
+  { "EntID": 8102, "EmpID": 505, "EntObrigacao": "EFD-Contribuições", "EntTipo": "Declaração", "EntDtVencimento": "2026-11-10", "EntSituacao": "Atrasada", "EntRespID": 202 }
+]

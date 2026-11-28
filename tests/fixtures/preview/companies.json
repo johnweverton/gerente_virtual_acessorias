@@ -1,0 +1,10 @@
+[
+  { "EmpID": 501, "EmpCNPJ": "12.345.678/0001-90", "EmpNome": "Padaria Pão Dourado Ltda", "EmpRegime": "Simples Nacional", "EmpAtiva": "S", "contacts": [ { "ConNome": "Marta (sócia)", "ConWhatsApp": "5511911110501" } ] },
+  { "EmpID": 502, "EmpCNPJ": "23.456.789/0001-01", "EmpNome": "Oficina Roda Boa ME", "EmpRegime": "Simples Nacional", "EmpAtiva": "S" },
+  { "EmpID": 503, "EmpCNPJ": "34.567.890/0001-12", "EmpNome": "Clínica Sorriso Feliz Ltda", "EmpRegime": "Lucro Presumido", "EmpAtiva": "S" },
+  { "EmpID": 504, "EmpCNPJ": "45.678.901/0001-23", "EmpNome": "Mercadinho Bom Preço Eireli", "EmpRegime": "Simples Nacional", "EmpAtiva": "S", "contacts": [ { "ConNome": "Seu Joaquim", "ConWhatsApp": "5511911110504" } ] },
+  { "EmpID": 505, "EmpCNPJ": "56.789.012/0001-34", "EmpNome": "Transportes Estrada Livre Ltda", "EmpRegime": "Lucro Real", "EmpAtiva": "S" },
+  { "EmpID": 506, "EmpCNPJ": "67.890.123/0001-45", "EmpNome": "Ateliê Linha Fina ME", "EmpRegime": "MEI", "EmpAtiva": "S" },
+  { "EmpID": 507, "EmpCNPJ": "78.901.234/0001-56", "EmpNome": "Construtora Alicerce Forte Ltda", "EmpRegime": "Lucro Presumido", "EmpAtiva": "S" },
+  { "EmpID": 508, "EmpCNPJ": "89.012.345/0001-67", "EmpNome": "Pet Shop Amigo Fiel ME", "EmpRegime": "Simples Nacional", "EmpAtiva": "S" }
+]

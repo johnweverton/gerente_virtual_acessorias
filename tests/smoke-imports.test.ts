@@ -31,9 +31,9 @@ describe('fumaça: módulos de src/ importáveis via #src/*', () => {
     ]);
   });
 
-  it('CLI mínimo responde sem erro', () => {
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    expect(main()).toBe(0);
-    expect(write).toHaveBeenCalledOnce();
+  it('CLI responde ao --help sem erro', async () => {
+    const stdout = vi.fn();
+    expect(await main(['--help'], { stdout, stderr: vi.fn() })).toBe(0);
+    expect(stdout).toHaveBeenCalledOnce();
   });
 });

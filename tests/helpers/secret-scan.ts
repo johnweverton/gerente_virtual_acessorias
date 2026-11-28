@@ -20,6 +20,8 @@ export const SEGREDOS_PLANTADOS: readonly string[] = [
   '111.444.777-35',
   'Fict!cia-2026',
   '12345678909',
+  // título (SolAssunto) da solicitação 9113
+  'Simples#Fict2026',
 ];
 
 function variantes(segredo: string): string[] {

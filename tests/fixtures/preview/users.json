@@ -1,0 +1,9 @@
+[
+  { "UsuID": 201, "UsuNome": "Ana Souza", "UsuEmail": "ana.souza@escritorio-exemplo.invalid", "UsuCelular": "5511900000201", "UsuDepID": 10, "UsuLiderID": 210 },
+  { "UsuID": 202, "UsuNome": "Bruno Lima", "UsuEmail": "bruno.lima@escritorio-exemplo.invalid", "UsuCelular": "5511900000202", "UsuDepID": 10, "UsuLiderID": 210 },
+  { "UsuID": 203, "UsuNome": "Carla Mendes", "UsuEmail": "carla.mendes@escritorio-exemplo.invalid", "UsuCelular": "5511900000203", "UsuDepID": 20 },
+  { "UsuID": 204, "UsuNome": "Diego Rocha", "UsuEmail": "diego.rocha@escritorio-exemplo.invalid", "UsuCelular": "", "UsuDepID": 30, "UsuLiderID": 212 },
+  { "UsuID": 210, "UsuNome": "Fernanda Alves", "UsuEmail": "fernanda.alves@escritorio-exemplo.invalid", "UsuCelular": "5511900000210", "UsuDepID": 10 },
+  { "UsuID": 211, "UsuNome": "Gustavo Pires", "UsuEmail": "gustavo.pires@escritorio-exemplo.invalid", "UsuCelular": "5511900000211", "UsuDepID": 20 },
+  { "UsuID": 212, "UsuNome": "Helena Castro", "UsuEmail": "helena.castro@escritorio-exemplo.invalid", "UsuCelular": "5511900000212", "UsuDepID": 30 }
+]

@@ -1,0 +1,168 @@
+/**
+ * Pipeline do `preview` em modo sombra (Story 1.6 AC 1, 2, 7, 9):
+ * fixtures → mapper (1.2) + `mask` (1.4) → motor (1.3) → compositor + outbox em `sombra` (1.5).
+ * Sem rede, sem variáveis de ambiente; o canal é um `FakeChannel` que nunca é chamado.
+ */
+import { readFile } from 'node:fs/promises';
+import type { Decisao, ItemTipo, Mensagem, PublicoMensagem, Situacao } from '#src/domain/index.js';
+import {
+  FakeChannel,
+  InMemoryOutboxRepository,
+  ServicoEnvio,
+  catalogo,
+  compor,
+  descreverItem,
+  paraMensagem,
+} from '#src/messaging/index.js';
+import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
+import { avaliar, validarRegras, type MotivoElegibilidade, type Regras } from '#src/rules/index.js';
+import { lerFixtures, semBom } from './fixtures.js';
+
+/** Arquivo de regras ausente ou inválido (código de saída 3). */
+export class RegrasError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'RegrasError';
+  }
+}
+
+export async function carregarRegras(caminho: string): Promise<Regras> {
+  let texto: string;
+  try {
+    texto = await readFile(caminho, 'utf8');
+  } catch (erro) {
+    throw new RegrasError(`Arquivo de regras não encontrado ou ilegível: ${caminho}.`, { cause: erro });
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(semBom(texto));
+  } catch (erro) {
+    const motivo = erro instanceof Error ? erro.message : String(erro);
+    throw new RegrasError(`Arquivo de regras não é JSON válido (${caminho}): ${motivo}`, { cause: erro });
+  }
+  try {
+    return validarRegras(json);
+  } catch (erro) {
+    const motivo = erro instanceof Error ? erro.message : String(erro);
+    throw new RegrasError(motivo, { cause: erro });
+  }
+}
+
+export interface OpcoesPreview {
+  pasta: string;
+  /** `YYYY-MM-DD`, já validada. */
+  data: string;
+  regras: Regras;
+  runId: string;
+  mask?: Mask;
+}
+
+export interface DecisaoPreview {
+  decisao: Decisao;
+  destinatarios: string[];
+  publico: PublicoMensagem | null;
+}
+
+export interface ItemResumo {
+  item_tipo: ItemTipo;
+  item_id: string;
+  situacao: Situacao;
+  empresa: string;
+  titulo: string;
+}
+
+export interface MensagemPreview {
+  mensagem: Mensagem;
+  nome: string;
+  quantidadeItens: number;
+}
+
+export interface ResultadoPreview {
+  runId: string;
+  data: string;
+  regras: Regras;
+  /** Itens no `estado.json`, ou `null` quando o arquivo não existe (estado padrão). */
+  estadoItens: number | null;
+  decisoes: DecisaoPreview[];
+  mensagens: MensagemPreview[];
+  naoCobrados: ItemResumo[];
+  dependeCliente: ItemResumo[];
+  semDestinatario: ItemResumo[];
+  naoElegiveis: { item_tipo: ItemTipo; item_id: string; motivo: MotivoElegibilidade }[];
+  /** Chamadas a `send` (sempre 0 em modo sombra). */
+  envios: number;
+}
+
+const NAO_COBRADAS: readonly Situacao[] = ['acompanhada', 'orgao_publico_protocolo', 'em_validacao'];
+
+export async function executarPreview(opcoes: OpcoesPreview): Promise<ResultadoPreview> {
+  const mask = opcoes.mask ?? maskPadrao;
+  const dados = await lerFixtures(opcoes.pasta, mask);
+  const resultado = avaliar({
+    runId: opcoes.runId,
+    hoje: opcoes.data,
+    regras: opcoes.regras,
+    solicitacoes: dados.solicitacoes,
+    processos: dados.processos,
+    interacoes: dados.interacoes,
+    colaboradores: dados.colaboradores,
+    departamentos: dados.departamentos,
+    ...(dados.estado === null ? {} : { estado: dados.estado }),
+  });
+
+  const compostas = compor({
+    hoje: opcoes.data,
+    avaliacoes: resultado.avaliacoes,
+    solicitacoes: dados.solicitacoes,
+    processos: dados.processos,
+    empresas: dados.empresas,
+    colaboradores: dados.colaboradores,
+    mask,
+  });
+
+  const canal = new FakeChannel();
+  const servico = new ServicoEnvio({
+    repositorio: new InMemoryOutboxRepository(),
+    canal,
+    modo: 'sombra',
+    agora: () => {
+      /* v8 ignore next -- modo sombra nunca envia, portanto nunca lê o relógio */
+      throw new Error('modo sombra não envia');
+    },
+    mask,
+  });
+  const registradas = await servico.processar(
+    compostas.map((c) => paraMensagem(c, { runId: opcoes.runId, hoje: opcoes.data, regraVersaoId: resultado.regra_versao_id })),
+  );
+
+  const cat = catalogo(dados.solicitacoes, dados.processos, dados.empresas);
+  const resumo = (d: Decisao): ItemResumo => {
+    const desc = descreverItem(d.item_tipo, d.item_id, cat);
+    return { item_tipo: d.item_tipo, item_id: d.item_id, situacao: d.situacao, empresa: mask(desc.empresa), titulo: mask(desc.titulo) };
+  };
+
+  const av = resultado.avaliacoes;
+  return {
+    runId: opcoes.runId,
+    data: opcoes.data,
+    regras: opcoes.regras,
+    estadoItens: dados.estado === null ? null : dados.estado.tamanho,
+    decisoes: av.map((a) => ({
+      decisao: { ...a.decisao, justificativa: mask(a.decisao.justificativa) },
+      destinatarios: a.destinatarios,
+      publico: a.publico,
+    })),
+    mensagens: registradas.map((m, i) => ({
+      mensagem: m,
+      nome: compostas[i]?.nome ?? m.destinatario,
+      quantidadeItens: compostas[i]?.itens.length ?? 0,
+    })),
+    naoCobrados: av.filter((a) => NAO_COBRADAS.includes(a.decisao.situacao)).map((a) => resumo(a.decisao)),
+    dependeCliente: av.filter((a) => a.decisao.situacao === 'depende_cliente').map((a) => resumo(a.decisao)),
+    semDestinatario: av
+      .filter((a) => a.publico === null && !NAO_COBRADAS.includes(a.decisao.situacao) && a.decisao.situacao !== 'depende_cliente')
+      .map((a) => resumo(a.decisao)),
+    naoElegiveis: resultado.naoElegiveis.map((n) => ({ item_tipo: n.itemTipo, item_id: n.itemId, motivo: n.motivo })),
+    envios: canal.chamadas,
+  };
+}

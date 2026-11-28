@@ -1,0 +1,412 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
+"{
+  "formato": "gerente-virtual.preview.v1",
+  "modo": "sombra",
+  "enviadas": 0,
+  "run_id": "run-20261128T110000Z-teste",
+  "data": "2026-11-28",
+  "regras": {
+    "versao": "regras.v1",
+    "provisorio": true
+  },
+  "estado": {
+    "origem": "estado.json",
+    "itens": 3
+  },
+  "decisoes": [
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9101",
+      "item_tipo": "solicitacao",
+      "item_id": "9101",
+      "situacao": "parada",
+      "acao": "cobrar_motivo_e_proximo_passo",
+      "destinatario_id": "201",
+      "destinatarios": [
+        "201"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "parada: sem comentário há 7 dia(s) (N=3); solicitacao 9101, prazo 2026-11-20 (8 dia(s) de atraso); aplicáveis por precedência: parada; destinatário(s): 201; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9102",
+      "item_tipo": "solicitacao",
+      "item_id": "9102",
+      "situacao": "acompanhada",
+      "acao": "nao_cobrar_entra_no_resumo",
+      "destinatario_id": null,
+      "destinatarios": [],
+      "publico": null,
+      "regra_versao_id": "regras.v1",
+      "justificativa": "acompanhada: comentário há 1 dia(s) (N=3); solicitacao 9102, prazo 2026-11-25 (3 dia(s) de atraso); aplicáveis por precedência: acompanhada > parada; sem destinatário; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9103",
+      "item_tipo": "solicitacao",
+      "item_id": "9103",
+      "situacao": "depende_colega",
+      "acao": "cobrar_quem_trava",
+      "destinatario_id": "204",
+      "destinatarios": [
+        "204"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "depende_colega: comentário cita colega 204 (evidências: 4); solicitacao 9103, prazo 2026-11-18 (10 dia(s) de atraso); aplicáveis por precedência: depende_colega > parada; destinatário(s): 204; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9104",
+      "item_tipo": "solicitacao",
+      "item_id": "9104",
+      "situacao": "depende_cliente",
+      "acao": "pedir_documento_ao_cliente",
+      "destinatario_id": "504",
+      "destinatarios": [
+        "504"
+      ],
+      "publico": "cliente",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "depende_cliente: aguardando cliente (evidências: 5); solicitacao 9104, prazo 2026-11-24 (4 dia(s) de atraso); aplicáveis por precedência: depende_cliente > parada; destinatário(s): 504; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9105",
+      "item_tipo": "solicitacao",
+      "item_id": "9105",
+      "situacao": "orgao_publico_protocolo",
+      "acao": "acompanhar_sem_cobrar",
+      "destinatario_id": null,
+      "destinatarios": [],
+      "publico": null,
+      "regra_versao_id": "regras.v1",
+      "justificativa": "orgao_publico_protocolo: protocolo em órgão público 2026.11.000123 (evidências: 6); solicitacao 9105, prazo 2026-11-10 (18 dia(s) de atraso); aplicáveis por precedência: orgao_publico_protocolo > parada; sem destinatário; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9106",
+      "item_tipo": "solicitacao",
+      "item_id": "9106",
+      "situacao": "grave",
+      "acao": "pedir_acao_energica",
+      "destinatario_id": "201",
+      "destinatarios": [
+        "201",
+        "210"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "grave: 49 dias de atraso (limite grave=30); solicitacao 9106, prazo 2026-10-10 (49 dia(s) de atraso); aplicáveis por precedência: grave > parada; destinatário(s): 201, 210; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9107",
+      "item_tipo": "solicitacao",
+      "item_id": "9107",
+      "situacao": "sem_retorno",
+      "acao": "escalar_ao_lider",
+      "destinatario_id": "212",
+      "destinatarios": [
+        "212"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "sem_retorno: cobrado 3x (K=3) sem movimento desde 2026-11-25; solicitacao 9107, prazo 2026-11-15 (13 dia(s) de atraso); aplicáveis por precedência: sem_retorno > parada; destinatário(s): 212; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9108",
+      "item_tipo": "solicitacao",
+      "item_id": "9108",
+      "situacao": "em_validacao",
+      "acao": "suspender_cobranca",
+      "destinatario_id": null,
+      "destinatarios": [],
+      "publico": null,
+      "regra_versao_id": "regras.v1",
+      "justificativa": "em_validacao: discordância aberta; gestor decide; solicitacao 9108, prazo 2026-11-26 (2 dia(s) de atraso); aplicáveis por precedência: em_validacao > parada; destinatário: gestor decide; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9112",
+      "item_tipo": "solicitacao",
+      "item_id": "9112",
+      "situacao": "parada",
+      "acao": "cobrar_motivo_e_proximo_passo",
+      "destinatario_id": "201",
+      "destinatarios": [
+        "201"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "parada: sem comentários (N=3); solicitacao 9112, sem prazo; aplicáveis por precedência: parada; destinatário(s): 201; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:solicitacao:9113",
+      "item_tipo": "solicitacao",
+      "item_id": "9113",
+      "situacao": "parada",
+      "acao": "cobrar_motivo_e_proximo_passo",
+      "destinatario_id": "201",
+      "destinatarios": [
+        "201"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "parada: sem comentário há 6 dia(s) (N=3); solicitacao 9113, prazo 2026-11-21 (7 dia(s) de atraso); aplicáveis por precedência: parada; destinatário(s): 201; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:processo:7101",
+      "item_tipo": "processo",
+      "item_id": "7101",
+      "situacao": "parada",
+      "acao": "cobrar_motivo_e_proximo_passo",
+      "destinatario_id": "201",
+      "destinatarios": [
+        "201"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "parada: processo sem comentários próprios no Épico 1; processo 7101, prazo 2026-11-14 (14 dia(s) de atraso); aplicáveis por precedência: parada; destinatário(s): 201; regras regras.v1 (provisórias)"
+    },
+    {
+      "id": "run-20261128T110000Z-teste:processo:7102",
+      "item_tipo": "processo",
+      "item_id": "7102",
+      "situacao": "parada",
+      "acao": "cobrar_motivo_e_proximo_passo",
+      "destinatario_id": "202",
+      "destinatarios": [
+        "202"
+      ],
+      "publico": "interno",
+      "regra_versao_id": "regras.v1",
+      "justificativa": "parada: processo sem comentários próprios no Épico 1; processo 7102, prazo 2026-11-27 (1 dia(s) de atraso); aplicáveis por precedência: parada; destinatário(s): 202; regras regras.v1 (provisórias)"
+    }
+  ],
+  "mensagens": [
+    {
+      "id": "msg-04edd31b0a337f8a",
+      "run_id": "run-20261128T110000Z-teste",
+      "destinatario": "201",
+      "nome": "Ana Souza",
+      "canal": "whatsapp",
+      "publico": "interno",
+      "status": "rascunho",
+      "itens": 5,
+      "decisao_ids": [
+        "run-20261128T110000Z-teste:solicitacao:9106",
+        "run-20261128T110000Z-teste:processo:7101",
+        "run-20261128T110000Z-teste:solicitacao:9101",
+        "run-20261128T110000Z-teste:solicitacao:9113",
+        "run-20261128T110000Z-teste:solicitacao:9112"
+      ],
+      "regra_versao_id": "regras.v1",
+      "chave_idempotencia": "04edd31b0a337f8a3b1c89efaf53ac406c7987d9bcbf6aef23b41e385692410b",
+      "corpo": "Bom dia, Ana! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.\\n\\n2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)\\n   14 dias de atraso (prazo 14/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro\\n   8 dias de atraso (prazo 20/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED]\\n   7 dias de atraso (prazo 21/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nE mais 1 item.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+    },
+    {
+      "id": "msg-dac575a67358b00e",
+      "run_id": "run-20261128T110000Z-teste",
+      "destinatario": "202",
+      "nome": "Bruno Lima",
+      "canal": "whatsapp",
+      "publico": "interno",
+      "status": "rascunho",
+      "itens": 1,
+      "decisao_ids": [
+        "run-20261128T110000Z-teste:processo:7102"
+      ],
+      "regra_versao_id": "regras.v1",
+      "chave_idempotencia": "dac575a67358b00e12a4a733f77bbe0e9d222b44699e51358b663307ca808848",
+      "corpo": "Bom dia, Bruno! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Alteração contratual (passo: Assinatura dos sócios)\\n   1 dia de atraso (prazo 27/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+    },
+    {
+      "id": "msg-e77576476cf49593",
+      "run_id": "run-20261128T110000Z-teste",
+      "destinatario": "204",
+      "nome": "Diego Rocha",
+      "canal": "whatsapp",
+      "publico": "interno",
+      "status": "rascunho",
+      "itens": 1,
+      "decisao_ids": [
+        "run-20261128T110000Z-teste:solicitacao:9103"
+      ],
+      "regra_versao_id": "regras.v1",
+      "chave_idempotencia": "e77576476cf495939c6f6b60165975c565fe19cd08f9bfb6663c6984626770ef",
+      "corpo": "Bom dia, Diego! Estes itens precisam da sua atenção hoje:\\n\\n1. Clínica Sorriso Feliz Ltda — Conciliação contábil de outubro\\n   10 dias de atraso (prazo 18/11/2026)\\n   Ação: este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+    },
+    {
+      "id": "msg-8fd4c008a4f9e1df",
+      "run_id": "run-20261128T110000Z-teste",
+      "destinatario": "210",
+      "nome": "Fernanda Alves",
+      "canal": "whatsapp",
+      "publico": "interno",
+      "status": "rascunho",
+      "itens": 1,
+      "decisao_ids": [
+        "run-20261128T110000Z-teste:solicitacao:9106"
+      ],
+      "regra_versao_id": "regras.v1",
+      "chave_idempotencia": "8fd4c008a4f9e1df95229e11d5b0a89feb0555f223a70bd2fe325b034a7403f2",
+      "corpo": "Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+    },
+    {
+      "id": "msg-51079d2db92c1501",
+      "run_id": "run-20261128T110000Z-teste",
+      "destinatario": "212",
+      "nome": "Helena Castro",
+      "canal": "whatsapp",
+      "publico": "interno",
+      "status": "rascunho",
+      "itens": 1,
+      "decisao_ids": [
+        "run-20261128T110000Z-teste:solicitacao:9107"
+      ],
+      "regra_versao_id": "regras.v1",
+      "chave_idempotencia": "51079d2db92c1501f7e98e79450a045b35c6323c9ff9833aee10390b6afe05fc",
+      "corpo": "Bom dia, Helena! Estes itens precisam da sua atenção hoje:\\n\\n1. Construtora Alicerce Forte Ltda — DCTFWeb de outubro\\n   13 dias de atraso (prazo 15/11/2026)\\n   Ação: 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+    }
+  ],
+  "nao_cobrados": [
+    {
+      "item_tipo": "solicitacao",
+      "item_id": "9102",
+      "situacao": "acompanhada",
+      "empresa": "Oficina Roda Boa ME",
+      "titulo": "Apuração do ICMS de outubro"
+    },
+    {
+      "item_tipo": "solicitacao",
+      "item_id": "9105",
+      "situacao": "orgao_publico_protocolo",
+      "empresa": "Transportes Estrada Livre Ltda",
+      "titulo": "Parcelamento de débitos federais"
+    },
+    {
+      "item_tipo": "solicitacao",
+      "item_id": "9108",
+      "situacao": "em_validacao",
+      "empresa": "Pet Shop Amigo Fiel ME",
+      "titulo": "Rescisão contratual de colaborador"
+    }
+  ],
+  "depende_cliente": [
+    {
+      "item_tipo": "solicitacao",
+      "item_id": "9104",
+      "situacao": "depende_cliente",
+      "empresa": "Mercadinho Bom Preço Eireli",
+      "titulo": "Admissão de funcionário"
+    }
+  ],
+  "sem_destinatario": [],
+  "nao_elegiveis": [
+    {
+      "item_tipo": "solicitacao",
+      "item_id": "9109",
+      "motivo": "encerrado"
+    },
+    {
+      "item_tipo": "solicitacao",
+      "item_id": "9110",
+      "motivo": "prazo_futuro"
+    },
+    {
+      "item_tipo": "solicitacao",
+      "item_id": "9111",
+      "motivo": "prazo_hoje"
+    },
+    {
+      "item_tipo": "processo",
+      "item_id": "7103",
+      "motivo": "encerrado"
+    },
+    {
+      "item_tipo": "processo",
+      "item_id": "7104",
+      "motivo": "prazo_futuro"
+    }
+  ]
+}
+"
+`;
+
+exports[`preview em texto (AC 1, 2, 7) > imprime cabeçalho, mensagens e resumos (snapshot) 1`] = `
+"Gerente Virtual — prévia da cobrança da manhã
+run_id: run-20261128T110000Z-teste
+Data de referência: 28/11/2026 (2026-11-28)
+Regras: regras.v1 (provisórias)
+Estado: estado.json com 3 item(ns)
+MODO SOMBRA: nada foi enviado
+
+== Mensagens (5) ==
+
+--- Para: Ana Souza (201) · 5 itens · msg-04edd31b0a337f8a · rascunho ---
+Bom dia, Ana! Estes itens precisam da sua atenção hoje:
+
+1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ
+   49 dias de atraso (prazo 10/10/2026)
+   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.
+
+2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)
+   14 dias de atraso (prazo 14/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro
+   8 dias de atraso (prazo 20/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED]
+   7 dias de atraso (prazo 21/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+E mais 1 item.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+
+--- Para: Bruno Lima (202) · 1 item · msg-dac575a67358b00e · rascunho ---
+Bom dia, Bruno! Estes itens precisam da sua atenção hoje:
+
+1. Ateliê Linha Fina ME — Alteração contratual (passo: Assinatura dos sócios)
+   1 dia de atraso (prazo 27/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+
+--- Para: Diego Rocha (204) · 1 item · msg-e77576476cf49593 · rascunho ---
+Bom dia, Diego! Estes itens precisam da sua atenção hoje:
+
+1. Clínica Sorriso Feliz Ltda — Conciliação contábil de outubro
+   10 dias de atraso (prazo 18/11/2026)
+   Ação: este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+
+--- Para: Fernanda Alves (210) · 1 item · msg-8fd4c008a4f9e1df · rascunho ---
+Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:
+
+1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ
+   49 dias de atraso (prazo 10/10/2026)
+   Ação: atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+
+--- Para: Helena Castro (212) · 1 item · msg-51079d2db92c1501 · rascunho ---
+Bom dia, Helena! Estes itens precisam da sua atenção hoje:
+
+1. Construtora Alicerce Forte Ltda — DCTFWeb de outubro
+   13 dias de atraso (prazo 15/11/2026)
+   Ação: 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+
+== Não cobrados: acompanhamento, órgão público e em validação (3) ==
+- [acompanhada] Oficina Roda Boa ME — Apuração do ICMS de outubro (solicitação 9102)
+- [orgao_publico_protocolo] Transportes Estrada Livre Ltda — Parcelamento de débitos federais (solicitação 9105)
+- [em_validacao] Pet Shop Amigo Fiel ME — Rescisão contratual de colaborador (solicitação 9108)
+
+== Dependem do cliente (reservado para a Fase 3) (1) ==
+- [depende_cliente] Mercadinho Bom Preço Eireli — Admissão de funcionário (solicitação 9104)
+
+Fora da cobrança hoje: 5 (encerrado: 2; prazo_futuro: 2; prazo_hoje: 1)
+"
+`;

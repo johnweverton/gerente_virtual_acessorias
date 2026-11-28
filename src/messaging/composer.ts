@@ -68,33 +68,47 @@ function plural(n: number, singular: string, pluralTxt: string): string {
   return `${n} ${n === 1 ? singular : pluralTxt}`;
 }
 
-interface Dados {
+export interface DescricaoItem {
   empresa: string;
   titulo: string;
+  /** `YYYY-MM-DD` ou `null`. */
   prazo: string | null;
   responsavelId: string | null;
 }
 
-function dadosDoItem(
-  av: AvaliacaoItem,
-  sol: ReadonlyMap<string, Solicitacao>,
-  proc: ReadonlyMap<string, Processo>,
-  empresas: ReadonlyMap<string, Empresa>,
-): Dados {
-  const d = av.decisao;
+export interface CatalogoItens {
+  solicitacoes: ReadonlyMap<string, Solicitacao>;
+  processos: ReadonlyMap<string, Processo>;
+  empresas: ReadonlyMap<string, Empresa>;
+}
+
+export function catalogo(
+  solicitacoes: readonly Solicitacao[],
+  processos: readonly Processo[],
+  empresas: readonly Empresa[],
+): CatalogoItens {
+  return {
+    solicitacoes: new Map(solicitacoes.map((s) => [s.id, s])),
+    processos: new Map(processos.map((p) => [p.id, p])),
+    empresas: new Map(empresas.map((e) => [e.id, e])),
+  };
+}
+
+/** Empresa, título (processo: `matriz` + `passo_atual`), prazo e responsável de um item (texto cru). */
+export function descreverItem(itemTipo: ItemTipo, itemId: string, cat: CatalogoItens): DescricaoItem {
   const nomeEmpresa = (id: string | null): string =>
-    id === null ? 'Sem empresa vinculada' : (empresas.get(id)?.nome ?? `Empresa ${id}`);
-  if (d.item_tipo === 'solicitacao') {
-    const s = sol.get(d.item_id);
+    id === null ? 'Sem empresa vinculada' : (cat.empresas.get(id)?.nome ?? `Empresa ${id}`);
+  if (itemTipo === 'solicitacao') {
+    const s = cat.solicitacoes.get(itemId);
     return {
       empresa: nomeEmpresa(s?.empresa_id ?? null),
-      titulo: s?.titulo !== undefined && s.titulo !== '' ? s.titulo : `Solicitação ${d.item_id}`,
+      titulo: s?.titulo !== undefined && s.titulo !== '' ? s.titulo : `Solicitação ${itemId}`,
       prazo: s?.prazo ?? null,
       responsavelId: s?.responsavel_id ?? null,
     };
   }
-  const p = proc.get(d.item_id);
-  const matriz = p?.matriz !== undefined && p.matriz !== '' ? p.matriz : `Processo ${d.item_id}`;
+  const p = cat.processos.get(itemId);
+  const matriz = p?.matriz !== undefined && p.matriz !== '' ? p.matriz : `Processo ${itemId}`;
   return {
     empresa: nomeEmpresa(p?.empresa_id ?? null),
     titulo: p?.passo_atual ? `${matriz} (passo: ${p.passo_atual})` : matriz,
@@ -152,9 +166,7 @@ export function compor(entrada: EntradaCompositor): MensagemComposta[] {
   const maxItens = entrada.maxItens ?? MAX_ITENS_PADRAO;
   if (!Number.isInteger(maxItens) || maxItens < 1) throw new RangeError('maxItens deve ser inteiro >= 1.');
   const mask = entrada.mask ?? maskPadrao;
-  const sol = new Map(entrada.solicitacoes.map((s) => [s.id, s]));
-  const proc = new Map(entrada.processos.map((p) => [p.id, p]));
-  const empresas = new Map(entrada.empresas.map((e) => [e.id, e]));
+  const cat = catalogo(entrada.solicitacoes, entrada.processos, entrada.empresas);
   const colaboradores = new Map(entrada.colaboradores.map((c) => [c.id, c]));
   const nomeDe = (id: string | null): string =>
     id === null ? 'o responsável' : (colaboradores.get(id)?.nome ?? `colaborador ${id}`);
@@ -162,7 +174,7 @@ export function compor(entrada: EntradaCompositor): MensagemComposta[] {
   const porDestinatario = new Map<string, ItemComposto[]>();
   for (const av of entrada.avaliacoes) {
     if (av.publico !== 'interno' || !GRAVIDADE_COBRANCA.includes(av.decisao.situacao)) continue;
-    const dados = dadosDoItem(av, sol, proc, empresas);
+    const dados = descreverItem(av.decisao.item_tipo, av.decisao.item_id, cat);
     for (const destinatario of av.destinatarios) {
       const lista = porDestinatario.get(destinatario) ?? [];
       lista.push({

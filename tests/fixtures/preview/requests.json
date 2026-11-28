@@ -77,7 +77,7 @@
     "SolInteracoes": []
   },
   {
-    "SolID": 9113, "EmpID": 504, "SolAssunto": "Guia do Simples Nacional", "SolRespID": 201,
+    "SolID": 9113, "EmpID": 504, "SolAssunto": "Guia do Simples Nacional (senha do portal: Simples#Fict2026)", "SolRespID": 201,
     "SolDtPrazo": "21/11/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-22 08:00:00",
     "SolInteracoes": [
       { "IntID": 10, "IntAutorID": 201, "IntTexto": "Portal do Simples: password = Fict!cia-2026 (CPF do sócio 12345678909).", "IntData": "2026-11-22 08:00:00" }
