@@ -68,6 +68,13 @@ Uso:
   gerente-virtual zappy conexoes
   gerente-virtual zappy templates --conexao <id>
   gerente-virtual coletar --saida <pasta> [--data YYYY-MM-DD] [--completo] [--formato texto|json]
+  gerente-virtual respostas --dados <pasta> [--data YYYY-MM-DD] [--formato texto|json]
+
+Comando respostas:
+  Busca no Zappy as respostas do time (desde o último processamento, ou desde --data),
+  identifica quem respondeu pelo cadastro-time.json da pasta de dados, vincula à cobrança
+  enviada, interpreta a intenção (concorda, discorda, ja_resolvi, nova_data, duvida) e
+  atualiza a fila e o estado: quem discorda não é cobrado de novo até o gestor decidir.
   gerente-virtual --help
 
 Comando coletar:
@@ -148,7 +155,8 @@ type Interpretado =
   | { ajuda: true }
   | { ajuda: false; comando: 'preview'; args: ArgsPreview }
   | { ajuda: false; comando: 'zappy'; acao: AcaoZappyCli }
-  | { ajuda: false; comando: 'coletar'; args: ArgsColetaCli };
+  | { ajuda: false; comando: 'coletar'; args: ArgsColetaCli }
+  | { ajuda: false; comando: 'respostas'; args: { dados: string; desde: string | null; formato: 'texto' | 'json' } };
 
 function formatoDe(valor: string | undefined): 'texto' | 'json' {
   const formato = valor ?? 'texto';
@@ -211,6 +219,21 @@ function interpretar(argv: readonly string[]): Interpretado {
   const [comando, ...extras] = posicionais;
   if (comando === undefined) throw new ArgumentoError('Informe um comando (por exemplo: preview).');
   if (comando === 'zappy') return interpretarZappy(extras, valores.conexao);
+  if (comando === 'respostas') {
+    if (extras.length > 0) throw new ArgumentoError(`Argumentos inesperados: ${extras.join(' ')}.`);
+    const proibidas = (['fixtures', 'regras', 'saida', 'completo', 'conexao', 'classificador'] as const).filter((k) => valores[k] !== undefined);
+    if (proibidas.length > 0) throw new ArgumentoError(`"respostas" não aceita: ${proibidas.map((k) => `--${k}`).join(', ')}.`);
+    if (valores.dados === undefined || valores.dados.trim() === '') throw new ArgumentoError('--dados é obrigatório.');
+    return {
+      ajuda: false,
+      comando: 'respostas',
+      args: {
+        dados: valores.dados,
+        desde: valores.data === undefined ? null : dataValida(valores.data),
+        formato: formatoDe(valores.formato),
+      },
+    };
+  }
   if (comando !== 'preview' && comando !== 'coletar') throw new ArgumentoError(`Comando desconhecido: ${comando}.`);
   if (extras.length > 0) throw new ArgumentoError(`Argumentos inesperados: ${extras.join(' ')}.`);
   if (valores.conexao !== undefined) throw new ArgumentoError('--conexao só vale para "zappy templates".');
@@ -258,7 +281,7 @@ function interpretar(argv: readonly string[]): Interpretado {
 }
 
 /** Erros dos adaptadores de integração, reconhecidos pelo nome (evita importar os adaptadores aqui). */
-const ERROS_INTEGRACAO = new Set(['ZappyConfigError', 'ZappyApiError', 'AcessoriasConfigError', 'AcessoriasError']);
+const ERROS_INTEGRACAO = new Set(['ZappyConfigError', 'ZappyApiError', 'AcessoriasConfigError', 'AcessoriasError', 'StoreError']);
 
 function codigoDe(erro: unknown): number {
   if (erro instanceof ArgumentoError) return SAIDA.argumentos;
@@ -296,6 +319,20 @@ async function executarComando(
   if (r.comando === 'zappy') {
     const { executarZappy } = await import('./zappy.js');
     return { texto: await executarZappy(r.acao, io.env ?? process.env, fetchCli), codigo: SAIDA.ok };
+  }
+  if (r.comando === 'respostas') {
+    const pasta = resolve(cwd, r.args.dados);
+    try {
+      if (!(await stat(pasta)).isDirectory()) throw new Error('não é pasta');
+    } catch {
+      throw new ArgumentoError(`Pasta de dados não encontrada: ${pasta}.`);
+    }
+    const { executarRespostas } = await import('./respostas.js');
+    const { texto } = await executarRespostas(
+      { dados: pasta, hoje: hojeSaoPaulo(agora()), desde: r.args.desde, formato: r.args.formato },
+      { env: io.env ?? process.env, fetch: fetchCli, agora, mask },
+    );
+    return { texto, codigo: SAIDA.ok };
   }
   if (r.comando === 'coletar') {
     const { executarColeta } = await import('./coletar.js');

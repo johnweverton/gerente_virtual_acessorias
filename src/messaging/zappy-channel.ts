@@ -450,6 +450,54 @@ export class ZappyChannel implements MessageChannel {
   }
 
   /**
+   * Respostas por polling (Story 2.5, Decisão D3): `GET /api/messages?dateFrom=...` paginado,
+   * só `fromMe=false`. O `MessageObject` traz `contactId` e não o número, então o número vem de
+   * `GET /api/contacts/{id}` (com cache durante a chamada). O texto volta mascarado.
+   * Premissas a validar na 2.8: formato de `dateFrom` (usamos `YYYY-MM-DD`) e o envelope da lista.
+   */
+  async fetchInbound(since: Date, opcoes: { tamanhoPagina?: number; maxPaginas?: number } = {}): Promise<InboundMessage[]> {
+    const tamanho = opcoes.tamanhoPagina ?? 100;
+    const maxPaginas = opcoes.maxPaginas ?? 50;
+    const desde = since.toISOString().slice(0, 10);
+    const recebidas: InboundMessage[] = [];
+    const numeros = new Map<string, string | null>();
+    for (let pagina = 1; pagina <= maxPaginas; pagina++) {
+      const corpo = await this.#get(`/api/messages?dateFrom=${desde}&page=${pagina}&pageSize=${tamanho}`);
+      const itens = lista(corpo, ['messages', 'data', 'records']);
+      for (const bruto of itens) {
+        const m = objeto(bruto);
+        if (m === null || m.fromMe !== false) continue;
+        const id = texto(m.id);
+        const contato = texto(m.contactId);
+        const criada = texto(m.createdAt);
+        if (id === null || contato === null || criada === null || Number.isNaN(Date.parse(criada))) continue;
+        if (Date.parse(criada) < since.getTime()) continue;
+        if (!numeros.has(contato)) numeros.set(contato, await this.#numeroDoContato(contato));
+        const de = numeros.get(contato) ?? null;
+        if (de === null) continue;
+        recebidas.push({
+          externaId: id,
+          de,
+          texto: mask(texto(m.body) ?? ''),
+          recebidaEm: criada,
+          respostaA: texto(m.quotedMsgId),
+        });
+      }
+      if (itens.length < tamanho) break;
+    }
+    return recebidas.sort((a, b) => a.recebidaEm.localeCompare(b.recebidaEm) || a.externaId.localeCompare(b.externaId));
+  }
+
+  async #numeroDoContato(contatoId: string): Promise<string | null> {
+    if (!/^[\w-]{1,64}$/.test(contatoId)) return null;
+    const corpo = await this.#get(`/api/contacts/${encodeURIComponent(contatoId)}`);
+    const o = objeto(corpo);
+    const c = objeto(o?.contact) ?? objeto(o?.data) ?? o;
+    const numero = texto(c?.number);
+    return numero === null ? null : numero.replace(/\D/g, '') || null;
+  }
+
+  /**
    * O corpo do webhook do tipo "Mensagens" não está documentado (spike, Decisão D3).
    * Até o suporte do Zappy confirmar o formato, as respostas entram por polling (Story 2.5)
    * e este método não reconhece nenhum payload.
