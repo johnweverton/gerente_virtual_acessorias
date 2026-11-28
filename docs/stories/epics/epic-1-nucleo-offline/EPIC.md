@@ -1,6 +1,6 @@
 # Épico 1: Núcleo do agente em modo sombra (sem credenciais externas)
 
-**Status:** Draft · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
+**Status:** Done (6/6 stories, gates PASS sobre d0e2e5c) · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
 **PRD:** [`docs/prd/prd.md`](../../../prd/prd.md) · **Arquitetura:** [`docs/architecture/architecture.md`](../../../architecture/architecture.md)
 **Fase do roadmap:** Fase 1, parte offline (roda em paralelo à Fase 0)
 
@@ -172,3 +172,14 @@ Decisões derivadas registradas nas stories como [AUTO-DECISION]: item sem entra
 | R3 | Valores provisórios de N, K e limites de `grave` virarem padrão sem decisão do gestor | Média | Médio | Marcados como provisórios no arquivo de regras; CON-14 bloqueia o Épico 2 |
 | R4 | Adaptador Zappy provisório criar falsa sensação de integração pronta | Média | Médio | Marcação `PENDENTE-SPIKE`; fora do caminho do CLI; spike é a story 2.1 |
 | R5 | Pacote único precisar ser reorganizado quando o app Next.js entrar | Média | Baixo | Núcleo sem dependência de framework (CON-11); @architect decide o layout no Épico 2 |
+
+## 9. Encerramento
+
+| Story | Status | Gate | Revisão | Chave |
+|---|---|---|---|---|
+| 1.1 | Done | PASS | d0e2e5c | [closure-key: 1.1:commit:d0e2e5c] |
+| 1.2 | Done | PASS | d0e2e5c | [closure-key: 1.2:commit:d0e2e5c] |
+| 1.3 | Done | PASS | d0e2e5c | [closure-key: 1.3:commit:d0e2e5c] |
+| 1.4 | Done | PASS | d0e2e5c | [closure-key: 1.4:commit:d0e2e5c] |
+| 1.5 | Done | PASS | d0e2e5c | [closure-key: 1.5:commit:d0e2e5c] |
+| 1.6 | Done | PASS | d0e2e5c | [closure-key: 1.6:commit:d0e2e5c] |
