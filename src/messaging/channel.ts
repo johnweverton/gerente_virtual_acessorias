@@ -1,0 +1,43 @@
+/**
+ * Contrato do canal de mensagens (Story 1.5 AC 1, Arq §4.5).
+ * O núcleo só conhece esta interface; Zappy (Épico 2) e fakes plugam aqui.
+ */
+import type { DataHoraISO, PublicoMensagem } from '#src/domain/index.js';
+
+/** Mensagem a enviar, montada a partir de uma `Mensagem` aprovada do outbox. */
+export interface OutboundMessage {
+  /** `Mensagem.id` no outbox. */
+  mensagemId: string;
+  /** Destinatário (no Épico 1, o ID do colaborador). */
+  para: string;
+  publico: PublicoMensagem;
+  /** Corpo já mascarado. */
+  corpo: string;
+  /** Repassada ao canal para que ele também possa deduplicar. */
+  chaveIdempotencia: string;
+}
+
+/** Resultado de `send`: sucesso com ID externo ou falha (a mensagem continua reenviável). */
+export type SendResult =
+  | { ok: true; externaId: string }
+  | { ok: false; erro: string };
+
+/** Mensagem recebida (resposta de colaborador ou cliente). */
+export interface InboundMessage {
+  externaId: string;
+  de: string;
+  texto: string;
+  recebidaEm: DataHoraISO;
+  /** ID externo da mensagem respondida, quando o canal informa. */
+  respostaA: string | null;
+}
+
+export interface MessageChannel {
+  /** Nome do adaptador (diagnóstico e testes). */
+  readonly nome: string;
+  send(msg: OutboundMessage): Promise<SendResult>;
+  /** Interpreta o payload de webhook; `null` quando não é mensagem reconhecida. */
+  parseInbound(payload: unknown): InboundMessage | null;
+  /** Fallback por polling, quando o canal não tem webhook. */
+  fetchInbound?(since: Date): Promise<InboundMessage[]>;
+}

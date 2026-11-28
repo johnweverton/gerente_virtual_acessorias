@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compositor por pessoa (AC 7) > 1 item (snapshot) 1`] = `
+"Bom dia, Ana! Estes itens precisam da sua atenção hoje:
+
+1. Padaria Pão Dourado Ltda — Envio do extrato bancário
+   8 dias de atraso (prazo 20/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+`;
+
+exports[`compositor por pessoa (AC 7) > 4 itens (snapshot), sem "e mais" 1`] = `
+"Bom dia, Ana! Estes itens precisam da sua atenção hoje:
+
+1. Padaria Pão Dourado Ltda — Envio do extrato bancário
+   8 dias de atraso (prazo 20/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+2. Padaria Pão Dourado Ltda — Apuração do ICMS
+   3 dias de atraso (prazo 25/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+3. Padaria Pão Dourado Ltda — Balancete
+   2 dias de atraso (prazo 26/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+4. Padaria Pão Dourado Ltda — Declaração de faturamento
+   Sem prazo definido
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+`;
+
+exports[`compositor por pessoa (AC 7) > 7 itens (snapshot): mostra 4 e "E mais 3 itens." 1`] = `
+"Bom dia, Ana! Estes itens precisam da sua atenção hoje:
+
+1. Oficina Roda Boa ME — Regularização do CNPJ
+   58 dias de atraso (prazo 01/10/2026)
+   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.
+
+2. Padaria Pão Dourado Ltda — DCTFWeb de outubro
+   27 dias de atraso (prazo 01/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+3. Oficina Roda Boa ME — Guia do Simples Nacional
+   18 dias de atraso (prazo 10/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+4. Padaria Pão Dourado Ltda — Envio do extrato bancário
+   8 dias de atraso (prazo 20/11/2026)
+   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+
+E mais 3 itens.
+
+Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+`;
