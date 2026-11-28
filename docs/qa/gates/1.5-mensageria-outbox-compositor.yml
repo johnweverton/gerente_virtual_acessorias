@@ -1,0 +1,54 @@
+schema: 1
+story: "1.5"
+story_title: "Mensageria: canal, outbox e compositor"
+gate: PASS
+status_reason: >-
+  ACs 1-8 atendidos. Outbox idempotente (sha256 de destinatário + data + itens ordenados e sem repetição;
+  registrar duas vezes devolve a existente; falha de envio mantém 'aprovada' sem duplicar); o modo sombra
+  nunca chama send; no máximo 4 itens + "E mais X"; nenhum texto de ação pede mudança de prazo.
+reviewer: "Quinn (Test Architect)"
+updated: "2026-11-28"
+waiver: { active: false }
+checks:
+  lint: PASS
+  typecheck: PASS
+  tests: PASS         # 457/457, snapshots de 1, 4 e 7 itens
+  build: PASS
+  coverage: PASS      # src/messaging 100% stmts / 94,17% branches
+  cli_preview: PASS   # Ana com 5 itens -> 4 exibidos + "E mais 1 item."
+seven_checks:
+  code_review: PASS
+  unit_tests: PASS
+  acceptance_criteria: PASS
+  no_regressions: PASS
+  performance: PASS
+  security: PASS
+  documentation: PASS
+top_issues:
+  - id: "REL-001"
+    severity: low
+    refs: ["src/messaging/outbox.ts:66"]
+    finding: >-
+      A chave inclui o conjunto de itens. Se um item novo ficar elegível no mesmo dia, uma nova execução
+      gera uma segunda mensagem para a mesma pessoa no mesmo dia. Está conforme o AC 5, mas é relevante para o envio real.
+    suggested_action: "Épico 2: definir a política (uma mensagem por pessoa/dia ou complemento) antes do envio automático."
+  - id: "SEC-001"
+    severity: low
+    refs: ["src/messaging/envio.ts:56"]
+    finding: "ServicoEnvio usa por padrão mask = identidade para os erros do canal; o mascaramento depende do chamador injetar mask."
+    suggested_action: "Usar a mask de src/privacy como padrão (seguro por padrão)."
+  - id: "TEST-001"
+    severity: low
+    refs: ["tests/messaging/composer.test.ts"]
+    finding: "Nenhum teste protege a regra do guia 'nunca pedir para mudar o prazo'. Hoje ela é atendida, mas só por inspeção."
+    suggested_action: "Adicionar uma asserção negativa sobre os textos de ação (sem 'prorrog', 'novo prazo', 'mudar o prazo', 'adiar')."
+nfr_validation:
+  security: { status: PASS, notes: "O corpo final passa por mask; ZappyChannel não é usado pelo CLI." }
+  performance: { status: PASS, notes: "N/A." }
+  reliability: { status: PASS, notes: "Transições validadas; envio reenviável. A concorrência em enviar() fica para o repositório do Épico 2." }
+  maintainability: { status: PASS, notes: "Contrato Zappy marcado PENDENTE-SPIKE." }
+recommendations:
+  future:
+    - { action: "Mask padrão no ServicoEnvio", refs: ["src/messaging/envio.ts"] }
+    - { action: "Teste-guarda da regra 'nunca pedir para mudar o prazo'", refs: ["tests/messaging/composer.test.ts"] }
+    - { action: "Política de idempotência por pessoa/dia e lock de envio concorrente (Épico 2)", refs: ["src/messaging/outbox.ts"] }

@@ -1,0 +1,36 @@
+schema: 1
+story: "1.1"
+story_title: "Scaffold do projeto e modelo de domínio"
+gate: PASS
+status_reason: "ACs 1-8 atendidos; base strict/NodeNext, fetch bloqueado nos testes, .gitignore e .env.example (valores vazios) corretos; nenhum segredo versionado."
+reviewer: "Quinn (Test Architect)"
+updated: "2026-11-28"
+waiver: { active: false }
+checks:
+  lint: PASS          # npm run lint, 0 erros
+  typecheck: PASS     # tsc strict
+  tests: PASS         # vitest 16 arquivos, 457 testes verdes
+  build: PASS         # tsc -p tsconfig.build.json
+  coverage: PASS      # global 99,61% stmts / 94,65% branches / 100% linhas
+  cli_preview: PASS   # npx tsx --conditions=source src/cli/index.ts preview --fixtures tests/fixtures/preview --data 2026-11-28 (exit 0)
+seven_checks:
+  code_review: PASS
+  unit_tests: PASS
+  acceptance_criteria: PASS
+  no_regressions: PASS
+  performance: PASS
+  security: PASS
+  documentation: PASS
+top_issues:
+  - id: "TEST-001"
+    severity: low
+    finding: "O setup bloqueia só fetch global; node:http/https/net não são bloqueados."
+    suggested_action: "Opcional: bloquear também http/https/net no setup (defesa em profundidade)."
+nfr_validation:
+  security: { status: PASS, notes: "Sem segredos no repo nem no histórico; .env ignorado." }
+  performance: { status: PASS, notes: "N/A para scaffold." }
+  reliability: { status: PASS, notes: "Build e testes reprodutíveis." }
+  maintainability: { status: PASS, notes: "strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes." }
+recommendations:
+  future:
+    - { action: "Bloquear node:http/https/net no setup de testes", refs: ["tests/setup/block-network.ts"] }

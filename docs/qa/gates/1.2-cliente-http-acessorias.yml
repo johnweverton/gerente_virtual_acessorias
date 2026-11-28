@@ -1,0 +1,32 @@
+schema: 1
+story: "1.2"
+story_title: "Cliente HTTP da Acessórias"
+gate: PASS
+status_reason: "ACs 1-10 atendidos: fetch/relógio injetáveis, Bearer, baseUrl sem host padrão, janela deslizante 90 req/min, 429 com backoff+jitter, 200 com Erro tipado e mascarado, paginação, datas, DtLastDH (CON-3), mapper único marcado 'formato não confirmado'."
+reviewer: "Quinn (Test Architect)"
+updated: "2026-11-28"
+waiver: { active: false }
+checks:
+  lint: PASS          # npm run lint, 0 erros
+  typecheck: PASS     # tsc strict
+  tests: PASS         # vitest 16 arquivos, 457 testes verdes
+  build: PASS         # tsc -p tsconfig.build.json
+  coverage: PASS      # global 99,61% stmts / 94,65% branches / 100% linhas
+  cli_preview: PASS   # npx tsx --conditions=source src/cli/index.ts preview --fixtures tests/fixtures/preview --data 2026-11-28 (exit 0)
+seven_checks:
+  code_review: PASS
+  unit_tests: PASS
+  acceptance_criteria: PASS
+  no_regressions: PASS
+  performance: PASS
+  security: PASS
+  documentation: PASS
+top_issues: []
+nfr_validation:
+  security: { status: PASS, notes: "Token fora de mensagens de erro/toString/inspect; mask injetável nos erros." }
+  performance: { status: PASS, notes: "Rate limit testado com relógio falso." }
+  reliability: { status: PASS, notes: "Retry limitado, erro tipado ao esgotar; limite de páginas." }
+  maintainability: { status: PASS, notes: "Nomes de campos da API confinados em mapper.ts." }
+recommendations:
+  future:
+    - { action: "Validar o mapper com amostra real da API (R1) antes do Épico 2", refs: ["src/acessorias/mapper.ts"] }

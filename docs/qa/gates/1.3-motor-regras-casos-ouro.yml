@@ -1,0 +1,40 @@
+schema: 1
+story: "1.3"
+story_title: "Motor de regras determinístico + casos-ouro"
+gate: PASS
+status_reason: "ACs 1-9 atendidos. Elegibilidade correta (encerrados fora, prazo hoje/futuro fora, sem prazo dentro); precedência parametrizada e marcada provisória; depende_colega cobra quem trava (quem_trava_id, nunca o próprio autor); 26 casos-ouro incluindo bordas e conflitos."
+reviewer: "Quinn (Test Architect)"
+updated: "2026-11-28"
+waiver: { active: false }
+checks:
+  lint: PASS          # npm run lint, 0 erros
+  typecheck: PASS     # tsc strict
+  tests: PASS         # vitest 16 arquivos, 457 testes verdes
+  build: PASS         # tsc -p tsconfig.build.json
+  coverage: PASS      # global 99,61% stmts / 94,65% branches / 100% linhas
+  cli_preview: PASS   # npx tsx --conditions=source src/cli/index.ts preview --fixtures tests/fixtures/preview --data 2026-11-28 (exit 0)
+seven_checks:
+  code_review: PASS
+  unit_tests: PASS
+  acceptance_criteria: PASS
+  no_regressions: PASS
+  performance: PASS
+  security: PASS
+  documentation: PASS
+top_issues:
+  - id: "REQ-001"
+    severity: low
+    finding: "O classificador heurístico considera todo o histórico de comentários: um 'aguardando cliente' antigo continua definindo depende_cliente mesmo após comentários posteriores que resolvem a pendência."
+    suggested_action: "No Épico 2 (LLM) ou antes: ponderar só os comentários mais recentes/desde a última cobrança; adicionar caso-ouro."
+  - id: "REQ-002"
+    severity: low
+    finding: "Precedência grave > orgao_publico_protocolo cobra item que aguarda órgão público quando passa do limite grave (caso-ouro 24)."
+    suggested_action: "Confirmar com o gestor ao fechar a precedência provisória (Decisão do PO 2)."
+nfr_validation:
+  security: { status: PASS, notes: "Classificador lê texto_mascarado." }
+  performance: { status: PASS, notes: "Funções puras, O(n)." }
+  reliability: { status: PASS, notes: "Teste de determinismo (NFR-1); regras e estado validados por schema." }
+  maintainability: { status: PASS, notes: "Justificativa explicável por decisão com regra_versao_id." }
+recommendations:
+  future:
+    - { action: "Caso-ouro para comentário antigo de cliente superado por comentário recente", refs: ["src/rules/classifier.ts", "tests/golden/"] }

@@ -1,0 +1,76 @@
+schema: 1
+story: "1.4"
+story_title: "Mascaramento de dados sensíveis"
+gate: FAIL
+status_reason: "AC 2 não atendido (o texto ao redor do segredo não é preservado) e vazamento parcial de senha entre aspas com espaço. Ambos reproduzidos em mask() e o primeiro visível na prévia da 1.6."
+reviewer: "Quinn (Test Architect)"
+updated: "2026-11-28"
+waiver: { active: false }
+checks:
+  lint: PASS
+  typecheck: PASS
+  tests: PASS         # 457/457 (os testes atuais não cobrem o defeito; o snapshot da 1.6 o congela)
+  build: PASS
+  coverage: PASS      # src/privacy 98,24% stmts / 95,83% branches / 100% linhas
+  cli_preview: PASS   # exit 0, mas exibe o defeito SEC-001
+seven_checks:
+  code_review: FAIL
+  unit_tests: CONCERNS
+  acceptance_criteria: FAIL     # AC 2
+  no_regressions: PASS
+  performance: PASS
+  security: FAIL
+  documentation: PASS
+top_issues:
+  - id: "SEC-001"
+    severity: high
+    refs: ["src/privacy/mask.ts:69 (const VALOR = ([^\\s]+))", "src/privacy/mask.ts:94"]
+    finding: >-
+      O valor do padrão 'senha' consome a pontuação final que não faz parte do segredo. Reproduzido:
+      'Guia (senha do portal: Simples#Fict2026)' -> 'Guia (senha do portal: [REDACTED]' (perde ')');
+      'senha: abc123, enviar' -> 'senha: [REDACTED] enviar' (perde ',');
+      'senha: abc123.' -> 'senha: [REDACTED]' (perde '.').
+      Viola o AC 2 ("preservando o restante do texto legível"). Aparece na prévia da 1.6 (item 4 da Ana)
+      e está congelado em tests/cli/__snapshots__/preview.test.ts.snap (linhas 202 e 358).
+    suggested_action: >-
+      Delimitar o valor: não incluir ')' / ']' / '}' de fechamento quando houver a abertura correspondente
+      antes da palavra-chave na mesma linha, e não incluir '.', ',' ou ';' finais quando seguidos de espaço
+      ou do fim do texto. Adicionar casos de tabela (parênteses, vírgula, ponto final) em
+      tests/privacy/mask.test.ts e regenerar os snapshots da 1.6 de forma explícita, conferindo que ')' volta ao título.
+  - id: "SEC-002"
+    severity: high
+    refs: ["src/privacy/mask.ts:69", "src/privacy/mask.ts:94"]
+    finding: >-
+      Vazamento parcial: uma senha entre aspas com espaço só tem a primeira palavra mascarada.
+      'senha: "minha senha"' -> 'senha: [REDACTED] senha"'.
+    suggested_action: >-
+      Quando o valor começar com aspas (" ou '), capturar até a aspa de fechamento na mesma linha.
+      Adicionar caso de tabela positivo e incluir um segredo com espaço entre aspas em SEGREDOS_PLANTADOS
+      e nas fixtures do preview.
+  - id: "SEC-003"
+    severity: medium
+    refs: ["src/privacy/mask.ts:93-96"]
+    finding: >-
+      Falsos negativos em português comum: 'a senha do portal é Xyz@2026' e 'senha abc123' (sem ':' ou '=')
+      não são mascarados; 'api_key=sk-abc123def456' (menos de 24 caracteres) também passa. Isso não está
+      na letra do AC 1, mas o objetivo da story é o FR-8.
+    suggested_action: >-
+      Recomendado, não bloqueante: aceitar 'é'/'eh' como separador do padrão senha e acrescentar um padrão
+      chave/token/api_key com ':' ou '='. Cobrir com testes de tabela.
+  - id: "TEST-001"
+    severity: medium
+    refs: ["tests/helpers/secret-scan.ts"]
+    finding: >-
+      A varredura só procura literais inteiros de SEGREDOS_PLANTADOS. Ela não detecta vazamento parcial
+      (SEC-002) nem excesso de mascaramento (SEC-001) e passou com os dois defeitos presentes.
+    suggested_action: >-
+      Acrescentar asserções de preservação (o texto em volta do segredo, como o ')' do título 9113, continua
+      na saída) e plantar segredos com espaço.
+nfr_validation:
+  security: { status: FAIL, notes: "SEC-002 (vazamento parcial) e SEC-003 (falsos negativos). Nenhum segredo real no repo nem no histórico." }
+  performance: { status: PASS, notes: "Regex sem backtracking catastrófico (teste com 50 mil caracteres)." }
+  reliability: { status: PASS, notes: "Função pura, determinística e idempotente." }
+  maintainability: { status: PASS, notes: "Padrões configuráveis e extensíveis." }
+required_fixes:
+  - "SEC-001: src/privacy/mask.ts — o valor do padrão 'senha' não pode consumir ')'/']'/'}' de fechamento nem '.', ',' ou ';' finais. Incluir testes de tabela e regenerar o snapshot da 1.6 (o título 9113 deve terminar com '[REDACTED])')."
+  - "SEC-002: src/privacy/mask.ts — mascarar por inteiro um valor entre aspas com espaços. Incluir teste de tabela e um segredo plantado com espaço."
