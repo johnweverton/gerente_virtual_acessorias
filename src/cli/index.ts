@@ -44,6 +44,13 @@ export interface IoCli {
   env?: Readonly<Record<string, string | undefined>>;
   /** `fetch` injetável (padrão: o global). Só os comandos de integração o usam. */
   fetch?: FetchCli;
+  /** Chamada ao modelo injetável (testes do `--classificador llm`); padrão: SDK da Anthropic. */
+  chamadaModelo?: (pedido: { sistema: string; usuario: string }) => Promise<{
+    saida: unknown;
+    stopReason: string | null;
+    tokensEntrada: number;
+    tokensSaida: number;
+  }>;
   /** Relógio injetável (só usado para gerar o `run_id`). */
   agora?: () => Date;
   /** Sufixo aleatório injetável do `run_id`. */
@@ -56,7 +63,8 @@ export interface IoCli {
 export const AJUDA = `gerente-virtual — Gerente de Operação Virtual (Épico 1, modo sombra)
 
 Uso:
-  gerente-virtual preview --fixtures <pasta> --data YYYY-MM-DD [--dados <pasta>] [--regras <arquivo>] [--formato texto|json]
+  gerente-virtual preview --fixtures <pasta> --data YYYY-MM-DD [--dados <pasta>] [--classificador heuristica|llm]
+                          [--regras <arquivo>] [--formato texto|json]
   gerente-virtual zappy conexoes
   gerente-virtual zappy templates --conexao <id>
   gerente-virtual coletar --saida <pasta> [--data YYYY-MM-DD] [--completo] [--formato texto|json]
@@ -88,6 +96,10 @@ Parâmetros:
   --dados <pasta>      Pasta de dados do agente (ex.: .dados): o estado de cobranças vem dela,
                        no lugar do estado.json, e o cadastro-time.json (WhatsApp, líder e modo
                        de cada colaborador), se existir, é aplicado. Só leitura.
+  --classificador heuristica|llm
+                       Como ler os comentários (padrão: heuristica). "llm" usa o Claude
+                       (ANTHROPIC_API_KEY; modelo em ANTHROPIC_MODEL, padrão claude-opus-5-5)
+                       sobre os comentários já mascarados; sem a chave, avisa e usa a heurística.
   --regras <arquivo>   Arquivo de regras (padrão: rules/regras.v1.json).
   --formato texto|json Formato da saída (padrão: texto).
   -h, --help           Mostra esta ajuda.
@@ -116,6 +128,7 @@ interface ArgsPreview {
   fixtures: string;
   /** Pasta de dados do Store (Story 2.3); `null` = estado do `estado.json` das fixtures. */
   dados: string | null;
+  classificador: 'heuristica' | 'llm';
   data: string;
   regras: string;
   formato: 'texto' | 'json';
@@ -187,6 +200,7 @@ function interpretar(argv: readonly string[]): Interpretado {
         saida: { type: 'string' },
         completo: { type: 'boolean' },
         dados: { type: 'string' },
+        classificador: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     }));
@@ -206,6 +220,7 @@ function interpretar(argv: readonly string[]): Interpretado {
     }
     if (valores.saida === undefined || valores.saida.trim() === '') throw new ArgumentoError('--saida é obrigatório.');
     if (valores.dados !== undefined) throw new ArgumentoError('"coletar" não aceita --dados.');
+    if (valores.classificador !== undefined) throw new ArgumentoError('"coletar" não aceita --classificador.');
     return {
       ajuda: false,
       comando: 'coletar',
@@ -224,12 +239,17 @@ function interpretar(argv: readonly string[]): Interpretado {
   if (valores.data === undefined) throw new ArgumentoError('--data é obrigatório (YYYY-MM-DD).');
   dataValida(valores.data);
   const formato = formatoDe(valores.formato);
+  const classificador = valores.classificador ?? 'heuristica';
+  if (classificador !== 'heuristica' && classificador !== 'llm') {
+    throw new ArgumentoError(`--classificador deve ser "heuristica" ou "llm" (recebido: ${classificador}).`);
+  }
   return {
     ajuda: false,
     comando: 'preview',
     args: {
       fixtures: valores.fixtures,
       dados: valores.dados ?? null,
+      classificador,
       data: valores.data,
       regras: valores.regras ?? REGRAS_PADRAO,
       formato,
@@ -287,6 +307,17 @@ async function executarComando(
   }
   const regras = await carregarRegras(resolve(cwd, r.args.regras));
   const dados = r.args.dados === null ? undefined : await lerPastaDeDados(resolve(cwd, r.args.dados), mask);
+  let preClassificar;
+  if (r.args.classificador === 'llm') {
+    const { preClassificadorLlm } = await import('./classificar.js');
+    preClassificar = preClassificadorLlm({
+      env: io.env ?? process.env,
+      regras,
+      mask,
+      avisar: io.stderr,
+      ...(io.chamadaModelo === undefined ? {} : { chamada: io.chamadaModelo }),
+    });
+  }
   const resultado = await executarPreview({
     pasta: resolve(cwd, r.args.fixtures),
     data: r.args.data,
@@ -294,6 +325,7 @@ async function executarComando(
     runId,
     mask,
     ...(dados === undefined ? {} : { dados }),
+    ...(preClassificar === undefined ? {} : { preClassificar }),
   });
   return { texto: r.args.formato === 'json' ? renderJson(resultado) : renderTexto(resultado), codigo: SAIDA.ok };
 }

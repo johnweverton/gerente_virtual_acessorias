@@ -29,6 +29,9 @@ export function renderTexto(r: ResultadoPreview): string {
       : r.estadoItens === null
         ? 'Estado: estado.json ausente: estado padrão'
         : `Estado: estado.json com ${r.estadoItens} item(ns)`,
+    ...(r.classificacao === undefined
+      ? []
+      : [`Classificação: ${Object.entries(r.classificacao).map(([k, v]) => `${k}=${v}`).join(', ')}`]),
     FRASE_SOMBRA,
     '',
     `== Mensagens (${r.mensagens.length}) ==`,
@@ -70,6 +73,7 @@ export function estruturaJson(r: ResultadoPreview): unknown {
     data: r.data,
     regras: { versao: r.regras.versao, provisorio: r.regras.provisorio },
     estado: { origem: r.estadoOrigem, itens: r.estadoItens ?? 0 },
+    ...(r.classificacao === undefined ? {} : { classificacao: r.classificacao }),
     decisoes: r.decisoes.map((d) => ({
       id: d.decisao.id,
       item_tipo: d.decisao.item_tipo,

@@ -4,7 +4,7 @@
  * Sem rede, sem variáveis de ambiente; o canal é um `FakeChannel` que nunca é chamado.
  */
 import { readFile } from 'node:fs/promises';
-import type { Decisao, ItemTipo, Mensagem, PublicoMensagem, Situacao } from '#src/domain/index.js';
+import type { Colaborador, Decisao, Interacao, ItemTipo, Mensagem, PublicoMensagem, Situacao, Solicitacao } from '#src/domain/index.js';
 import {
   FakeChannel,
   InMemoryOutboxRepository,
@@ -15,7 +15,14 @@ import {
   paraMensagem,
 } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
-import { avaliar, validarRegras, type EstadoMotor, type MotivoElegibilidade, type Regras } from '#src/rules/index.js';
+import {
+  avaliar,
+  validarRegras,
+  type CommentClassifier,
+  type EstadoMotor,
+  type MotivoElegibilidade,
+  type Regras,
+} from '#src/rules/index.js';
 import { aplicarCadastro, type EntradaCadastroTime } from '#src/store/index.js';
 import { lerFixtures, semBom } from './fixtures.js';
 
@@ -61,6 +68,16 @@ export interface OpcoesPreview {
    * se houver, o cadastro do time mesclado sobre os colaboradores.
    */
   dados?: { estado: EstadoMotor; cadastro: readonly EntradaCadastroTime[] | null };
+  /**
+   * Story 2.4: pré-classificação dos comentários (ex.: com o Claude) antes do motor.
+   * Recebe as solicitações, interações (já mascaradas) e colaboradores e devolve o
+   * classificador síncrono que o motor vai usar, com um resumo para a saída.
+   */
+  preClassificar?: (dados: {
+    solicitacoes: readonly Solicitacao[];
+    interacoes: readonly Interacao[];
+    colaboradores: readonly Colaborador[];
+  }) => Promise<{ classificador: CommentClassifier; resumo: Record<string, string | number> }>;
 }
 
 export interface DecisaoPreview {
@@ -91,6 +108,8 @@ export interface ResultadoPreview {
   estadoItens: number | null;
   /** De onde veio o estado: `estado.json` das fixtures, pasta de dados (`--dados`) ou padrão. */
   estadoOrigem: 'estado.json' | 'dados' | 'padrao';
+  /** Presente só quando houve pré-classificação (Story 2.4): métricas do classificador. */
+  classificacao?: Record<string, string | number>;
   decisoes: DecisaoPreview[];
   mensagens: MensagemPreview[];
   naoCobrados: ItemResumo[];
@@ -114,7 +133,16 @@ export async function executarPreview(opcoes: OpcoesPreview): Promise<ResultadoP
   };
   const estadoOrigem: ResultadoPreview['estadoOrigem'] =
     opcoes.dados !== undefined ? 'dados' : fixtures.estado === null ? 'padrao' : 'estado.json';
+  const pre =
+    opcoes.preClassificar === undefined
+      ? undefined
+      : await opcoes.preClassificar({
+          solicitacoes: dados.solicitacoes,
+          interacoes: dados.interacoes,
+          colaboradores: dados.colaboradores,
+        });
   const resultado = avaliar({
+    ...(pre === undefined ? {} : { classificador: pre.classificador }),
     runId: opcoes.runId,
     hoje: opcoes.data,
     regras: opcoes.regras,
@@ -164,6 +192,7 @@ export async function executarPreview(opcoes: OpcoesPreview): Promise<ResultadoP
     regras: opcoes.regras,
     estadoItens: dados.estado === null ? null : dados.estado.tamanho,
     estadoOrigem,
+    ...(pre === undefined ? {} : { classificacao: pre.resumo }),
     decisoes: av.map((a) => ({
       decisao: { ...a.decisao, justificativa: mask(a.decisao.justificativa) },
       destinatarios: a.destinatarios,
