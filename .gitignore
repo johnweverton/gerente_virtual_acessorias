@@ -9,3 +9,6 @@ coverage/
 
 # memória local dos agentes (Claude Code)
 .claude/
+
+# dados locais do agente (coletas, estado, fila) — nunca versionar
+.dados/

@@ -57,7 +57,16 @@ Uso:
   gerente-virtual preview --fixtures <pasta> --data YYYY-MM-DD [--regras <arquivo>] [--formato texto|json]
   gerente-virtual zappy conexoes
   gerente-virtual zappy templates --conexao <id>
+  gerente-virtual coletar --saida <pasta> [--data YYYY-MM-DD] [--completo] [--formato texto|json]
   gerente-virtual --help
+
+Comando coletar:
+  Coleta usuários, departamentos, empresas, solicitações, processos e entregas na Acessórias
+  (ACESSORIAS_BASE_URL e ACESSORIAS_API_TOKEN) e grava a foto do dia, já mascarada, em
+  <pasta>/<data>/ no formato das fixtures: "preview --fixtures <pasta>/<data>" roda sobre ela.
+  Empresas são coletadas de forma incremental (cursor em <pasta>/cursor.json); --completo
+  ignora o cursor. A execução fica em <pasta>/<data>/execucao.json. Sai com 4 se a coleta
+  for parcial ou falhar.
 
 Comando zappy (somente leitura):
   Consulta o Zappy Contábil com ZAPPY_BASE_URL e ZAPPY_API_KEY (lidas do ambiente ou do
@@ -107,10 +116,36 @@ interface ArgsPreview {
 
 type AcaoZappyCli = { tipo: 'conexoes' } | { tipo: 'templates'; conexao: number };
 
+interface ArgsColetaCli {
+  saida: string;
+  /** `null` = hoje no fuso America/Sao_Paulo. */
+  data: string | null;
+  completo: boolean;
+  formato: 'texto' | 'json';
+}
+
 type Interpretado =
   | { ajuda: true }
   | { ajuda: false; comando: 'preview'; args: ArgsPreview }
-  | { ajuda: false; comando: 'zappy'; acao: AcaoZappyCli };
+  | { ajuda: false; comando: 'zappy'; acao: AcaoZappyCli }
+  | { ajuda: false; comando: 'coletar'; args: ArgsColetaCli };
+
+function formatoDe(valor: string | undefined): 'texto' | 'json' {
+  const formato = valor ?? 'texto';
+  if (formato !== 'texto' && formato !== 'json') {
+    throw new ArgumentoError(`--formato deve ser "texto" ou "json" (recebido: ${formato}).`);
+  }
+  return formato;
+}
+
+function dataValida(valor: string): string {
+  try {
+    exigirHoje(valor);
+  } catch (erro) {
+    throw new ArgumentoError(erro instanceof Error ? erro.message : String(erro));
+  }
+  return valor;
+}
 
 function interpretarZappy(extras: readonly string[], conexao: string | undefined): Interpretado {
   const [sub, ...resto] = extras;
@@ -142,6 +177,8 @@ function interpretar(argv: readonly string[]): Interpretado {
         regras: { type: 'string' },
         formato: { type: 'string' },
         conexao: { type: 'string' },
+        saida: { type: 'string' },
+        completo: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
     }));
@@ -152,20 +189,32 @@ function interpretar(argv: readonly string[]): Interpretado {
   const [comando, ...extras] = posicionais;
   if (comando === undefined) throw new ArgumentoError('Informe um comando (por exemplo: preview).');
   if (comando === 'zappy') return interpretarZappy(extras, valores.conexao);
-  if (comando !== 'preview') throw new ArgumentoError(`Comando desconhecido: ${comando}.`);
+  if (comando !== 'preview' && comando !== 'coletar') throw new ArgumentoError(`Comando desconhecido: ${comando}.`);
   if (extras.length > 0) throw new ArgumentoError(`Argumentos inesperados: ${extras.join(' ')}.`);
   if (valores.conexao !== undefined) throw new ArgumentoError('--conexao só vale para "zappy templates".');
+  if (comando === 'coletar') {
+    if (valores.fixtures !== undefined || valores.regras !== undefined) {
+      throw new ArgumentoError('"coletar" não aceita --fixtures nem --regras.');
+    }
+    if (valores.saida === undefined || valores.saida.trim() === '') throw new ArgumentoError('--saida é obrigatório.');
+    return {
+      ajuda: false,
+      comando: 'coletar',
+      args: {
+        saida: valores.saida,
+        data: valores.data === undefined ? null : dataValida(valores.data),
+        completo: valores.completo === true,
+        formato: formatoDe(valores.formato),
+      },
+    };
+  }
+  if (valores.saida !== undefined || valores.completo !== undefined) {
+    throw new ArgumentoError('--saida e --completo só valem para "coletar".');
+  }
   if (valores.fixtures === undefined || valores.fixtures.trim() === '') throw new ArgumentoError('--fixtures é obrigatório.');
   if (valores.data === undefined) throw new ArgumentoError('--data é obrigatório (YYYY-MM-DD).');
-  try {
-    exigirHoje(valores.data);
-  } catch (erro) {
-    throw new ArgumentoError(erro instanceof Error ? erro.message : String(erro));
-  }
-  const formato = valores.formato ?? 'texto';
-  if (formato !== 'texto' && formato !== 'json') {
-    throw new ArgumentoError(`--formato deve ser "texto" ou "json" (recebido: ${formato}).`);
-  }
+  dataValida(valores.data);
+  const formato = formatoDe(valores.formato);
   return {
     ajuda: false,
     comando: 'preview',
@@ -184,15 +233,33 @@ function codigoDe(erro: unknown): number {
   return SAIDA.fixtures;
 }
 
-async function executarComando(r: Exclude<Interpretado, { ajuda: true }>, io: IoCli, mask: Mask): Promise<string> {
+/** Data de hoje no fuso America/Sao_Paulo (`YYYY-MM-DD`). */
+export function hojeSaoPaulo(agora: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora);
+}
+
+async function executarComando(
+  r: Exclude<Interpretado, { ajuda: true }>,
+  io: IoCli,
+  mask: Mask,
+): Promise<{ texto: string; codigo: number }> {
+  const agora = io.agora ?? (() => new Date());
+  const runId = criarRunId(agora(), (io.aleatorio ?? (() => randomBytes(4).toString('hex')))());
+  const fetchCli: FetchCli = io.fetch ?? ((url, init) => fetch(url, init));
+  const cwd = io.cwd ?? process.cwd();
   if (r.comando === 'zappy') {
     const { executarZappy } = await import('./zappy.js');
-    const fetchCli: FetchCli = io.fetch ?? ((url, init) => fetch(url, init));
-    return executarZappy(r.acao, io.env ?? process.env, fetchCli);
+    return { texto: await executarZappy(r.acao, io.env ?? process.env, fetchCli), codigo: SAIDA.ok };
   }
-  const cwd = io.cwd ?? process.cwd();
+  if (r.comando === 'coletar') {
+    const { executarColeta } = await import('./coletar.js');
+    const { texto, resultado } = await executarColeta(
+      { pasta: resolve(cwd, r.args.saida), data: r.args.data ?? hojeSaoPaulo(agora()), completo: r.args.completo, formato: r.args.formato },
+      { env: io.env ?? process.env, fetch: fetchCli, agora, runId, mask },
+    );
+    return { texto, codigo: resultado.status === 'ok' ? SAIDA.ok : SAIDA.integracao };
+  }
   const regras = await carregarRegras(resolve(cwd, r.args.regras));
-  const runId = criarRunId((io.agora ?? (() => new Date()))(), (io.aleatorio ?? (() => randomBytes(4).toString('hex')))());
   const resultado = await executarPreview({
     pasta: resolve(cwd, r.args.fixtures),
     data: r.args.data,
@@ -200,7 +267,7 @@ async function executarComando(r: Exclude<Interpretado, { ajuda: true }>, io: Io
     runId,
     mask,
   });
-  return r.args.formato === 'json' ? renderJson(resultado) : renderTexto(resultado);
+  return { texto: r.args.formato === 'json' ? renderJson(resultado) : renderTexto(resultado), codigo: SAIDA.ok };
 }
 
 export async function main(argv: readonly string[], io: IoCli): Promise<number> {
@@ -211,8 +278,9 @@ export async function main(argv: readonly string[], io: IoCli): Promise<number> 
       io.stdout(AJUDA);
       return SAIDA.ok;
     }
-    io.stdout(await executarComando(r, io, mask));
-    return SAIDA.ok;
+    const { texto, codigo } = await executarComando(r, io, mask);
+    io.stdout(texto);
+    return codigo;
   } catch (erro) {
     const codigo = codigoDe(erro);
     io.stderr(`gerente-virtual: erro: ${mensagemDeErroMascarada(erro, mask)}\n`);
