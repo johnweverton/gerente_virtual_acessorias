@@ -6,6 +6,11 @@ status_reason: >-
   ACs 1-8 atendidos. Outbox idempotente (sha256 de destinatário + data + itens ordenados e sem repetição;
   registrar duas vezes devolve a existente; falha de envio mantém 'aprovada' sem duplicar); o modo sombra
   nunca chama send; no máximo 4 itens + "E mais X"; nenhum texto de ação pede mudança de prazo.
+  Revisão de 2026-11-28 (commit d0e2e5c): a observação low "sem teste protegendo a regra do prazo" foi
+  resolvida com um teste ponta a ponta sobre a prévia. A expressão regular foi conferida com casos
+  positivos ("mude o prazo", "prorrogue o prazo", "adie o vencimento", "nova data limite") e negativos.
+  Nota low: ela também pegaria a frase do próprio guia "Mudar o prazo não tira do atraso"; se essa
+  frase entrar no compositor, o teste deverá ter uma exceção explícita.
 reviewer: "Quinn (Test Architect)"
 updated: "2026-11-28"
 waiver: { active: false }

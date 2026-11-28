@@ -1,14 +1,23 @@
 schema: 1
 story: "1.4"
 story_title: "Mascaramento de dados sensíveis"
-gate: CONCERNS
+gate: PASS
 status_reason: >-
-  QA Loop iteração 1 (commit db01a21): as correções obrigatórias SEC-001 e SEC-002 estão resolvidas
-  e o AC 2 foi atendido; TEST-001 também resolvido. Resta só SEC-003 parcial (medium, não bloqueante):
-  chave/token curtos com ':'/'=' sem padrão próprio.
+  QA Loop iteração 2 (commit d0e2e5c, revisão em primeiro plano): SEC-003 resolvido com o padrão
+  credencial_rotulada (api_key=, token:, secret, chave de api; 8+ caracteres com letra e dígito), com
+  13 testes positivos e negativos e idempotência. Verificação adversa: datas, CNPJ, "n/a" e "ok" não
+  são mascarados. Dívida low registrada (DEBT-001): valor com várias palavras sem aspas, por exemplo
+  "secret: Girassol Ventania 88", só mascara a primeira palavra, e só quando ela tem dígito; vale também
+  para "senha:". Mitigação: orientar o time a não registrar credenciais em comentário. 501/501 testes,
+  lint, typecheck e build verdes.
 reviewer: "Quinn (Test Architect)"
 updated: "2026-11-28"
-iteration: 1
+iteration: 2
+debt:
+  - id: DEBT-001
+    severity: low
+    finding: "Valor de credencial com várias palavras sem aspas é mascarado só parcialmente (primeira palavra)."
+    suggested_action: "Épico 2: mascarar até o fim da linha ou da próxima pontuação quando o rótulo for explícito (senha/secret/token)."
 history:
   - { iteration: 0, gate: FAIL, date: "2026-11-28", reason: "SEC-001 (AC 2) e SEC-002 (vazamento parcial)" }
   - { iteration: 1, gate: CONCERNS, date: "2026-11-28", reason: "SEC-001/SEC-002/TEST-001 resolvidos; SEC-003 parcial" }
