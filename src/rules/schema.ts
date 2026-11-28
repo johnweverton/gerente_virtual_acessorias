@@ -106,6 +106,7 @@ export function validarRegras(json: unknown): Regras {
     'provisorio',
     'observacoes',
     'parametros',
+    'status_encerrados',
     'precedencia',
     'palavras_chave',
   ]);
@@ -124,6 +125,11 @@ export function validarRegras(json: unknown): Regras {
   const K = p ? v.inteiro(p, 'K', 'parametros.', 1) : null;
   const g = p ? v.objeto(p.grave, 'parametros.grave', ['dias_atraso']) : null;
   const diasAtraso = g ? v.inteiro(g, 'dias_atraso', 'parametros.grave.', 1) : null;
+
+  const se = v.objeto(r.status_encerrados, 'status_encerrados', ['formato', 'solicitacao', 'processo']);
+  const seFormato = se ? v.texto(se, 'formato', 'status_encerrados.') : null;
+  const seSolicitacao = se ? v.listaTextos(se, 'solicitacao', 'status_encerrados.') : null;
+  const seProcesso = se ? v.listaTextos(se, 'processo', 'status_encerrados.') : null;
 
   const prec = v.objeto(r.precedencia, 'precedencia', ['status', 'ordem']);
   const status = prec ? v.texto(prec, 'status', 'precedencia.') : null;
@@ -155,6 +161,7 @@ export function validarRegras(json: unknown): Regras {
   if (
     versao === null || autor === null || motivo === null || vigente === null || provisorio === null ||
     N === null || K === null || diasAtraso === null || status === null || ordem === null ||
+    seFormato === null || seSolicitacao === null || seProcesso === null ||
     cliente === null || colega === null || protocolo === null || orgaos === null
   ) {
     /* v8 ignore next -- inalcançável: todo campo nulo já gerou problema acima */
@@ -169,6 +176,7 @@ export function validarRegras(json: unknown): Regras {
     provisorio,
     ...(r.observacoes === undefined ? {} : { observacoes: r.observacoes as string[] }),
     parametros: { N, K, grave: { dias_atraso: diasAtraso } },
+    status_encerrados: { formato: seFormato, solicitacao: seSolicitacao, processo: seProcesso },
     precedencia: { status, ordem },
     palavras_chave: {
       depende_cliente: cliente,

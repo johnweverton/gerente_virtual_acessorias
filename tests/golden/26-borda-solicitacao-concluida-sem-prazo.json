@@ -1,0 +1,20 @@
+{
+  "descricao": "Solicitação concluída sem prazo não é cobrada (item encerrado)",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": null,
+      "status": "Concluída",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [],
+  "esperado": {
+    "elegivel": false,
+    "motivo": "encerrado"
+  }
+}

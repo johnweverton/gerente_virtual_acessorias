@@ -23,6 +23,16 @@ export interface Regras {
       dias_atraso: number;
     };
   };
+  /**
+   * Status que tornam o item encerrado (concluído/cancelado) e fora da elegibilidade.
+   * Comparação sem acentos e sem diferenciar maiúsculas. Valores provisórios (R1).
+   */
+  status_encerrados: {
+    /** Marca obrigatória, por exemplo "formato não confirmado — ...". */
+    formato: string;
+    solicitacao: string[];
+    processo: string[];
+  };
   precedencia: {
     /** Marca obrigatória, por exemplo "provisória — confirmar com o gestor". */
     status: string;

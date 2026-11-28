@@ -1,0 +1,19 @@
+{
+  "descricao": "Processo cancelado e atrasado há 60 dias não é cobrado (item encerrado)",
+  "processos": [
+    {
+      "id": "7",
+      "acessorias_id": "7",
+      "empresa_id": "501",
+      "matriz": "Encerramento",
+      "passo_atual": "Baixa na Receita",
+      "responsavel_id": "101",
+      "prazo": "2026-09-29",
+      "status": "Cancelado"
+    }
+  ],
+  "esperado": {
+    "elegivel": false,
+    "motivo": "encerrado"
+  }
+}

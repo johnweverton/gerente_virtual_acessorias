@@ -50,7 +50,7 @@ describe('arquivo de regras (AC 5)', () => {
     expect(() => validarRegras(json)).toThrow(SchemaInvalidoError);
   });
 
-  it.each(['versao', 'autor', 'motivo', 'vigente_desde', 'provisorio', 'parametros', 'precedencia', 'palavras_chave'])(
+  it.each(['versao', 'autor', 'motivo', 'vigente_desde', 'provisorio', 'parametros', 'status_encerrados', 'precedencia', 'palavras_chave'])(
     'campo ausente "%s" é rejeitado com caminho e motivo',
     (campo) => {
       const json = regrasV1();
@@ -58,6 +58,28 @@ describe('arquivo de regras (AC 5)', () => {
       expect(problemas(() => validarRegras(json)).join('\n')).toContain(`${campo}: campo ausente`);
     },
   );
+
+  it('status_encerrados traz listas por tipo e a marca "formato não confirmado"', () => {
+    const regras = validarRegras(regrasV1());
+    expect(regras.status_encerrados.formato).toContain('formato não confirmado');
+    expect(regras.status_encerrados.solicitacao).toContain('Concluída');
+    expect(regras.status_encerrados.solicitacao).toContain('Cancelada');
+    expect(regras.status_encerrados.processo).toContain('Concluído');
+    expect(regras.status_encerrados.processo).toContain('Cancelado');
+  });
+
+  it('status_encerrados inválido é rejeitado com caminho e motivo', () => {
+    const json = regrasV1();
+    json.status_encerrados = { formato: '', solicitacao: [], processo: ['ok', 3], extra: true };
+    expect(problemas(() => validarRegras(json))).toEqual([
+      'status_encerrados.extra: campo desconhecido',
+      'status_encerrados.formato: deve ser texto não vazio',
+      'status_encerrados.solicitacao: deve ser lista não vazia de textos',
+      'status_encerrados.processo: deve ser lista não vazia de textos',
+    ]);
+    json.status_encerrados = 'Concluída';
+    expect(problemas(() => validarRegras(json))).toEqual(['status_encerrados: deve ser objeto']);
+  });
 
   it('N negativo, K zero e grave inválido são rejeitados', () => {
     const json = regrasV1();

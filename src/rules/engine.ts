@@ -78,6 +78,7 @@ interface ItemGenerico {
   prazo: string | null;
   responsavel_id: string | null;
   empresa_id: string | null;
+  status: string;
 }
 
 interface Contexto {
@@ -245,7 +246,7 @@ export function avaliar(entrada: EntradaMotor): ResultadoMotor {
   const avaliacoes: AvaliacaoItem[] = [];
   const naoElegiveis: ItemNaoElegivel[] = [];
   for (const item of itens) {
-    const eleg = avaliarElegibilidade(item, hoje);
+    const eleg = avaliarElegibilidade(item, hoje, entrada.regras.status_encerrados[item.tipo]);
     if (!eleg.elegivel) {
       naoElegiveis.push({ itemTipo: item.tipo, itemId: item.id, motivo: eleg.motivo });
       continue;

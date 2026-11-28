@@ -9,6 +9,7 @@ import {
   type EntradaMotor,
   EstadoMotor,
   isElegivel,
+  isEncerrado,
   parteData,
   validarEstado,
   validarRegras,
@@ -71,6 +72,26 @@ describe('elegibilidade (AC 1)', () => {
     expect(isElegivel({ prazo }, '2026-11-28')).toBe(elegivel);
   });
 
+  it.each([
+    ['Concluída', null, true],
+    ['concluida', '2026-11-01', true],
+    ['  CANCELADA ', '2026-11-01', true],
+    ['Finalizada', null, true],
+    ['Aberta', null, false],
+    ['', null, false],
+    ['Concluída parcialmente', null, false],
+  ] as const)('status %j (prazo %j) encerrado = %j', (status, prazo, encerrado) => {
+    const r = avaliarElegibilidade({ prazo, status }, '2026-11-28', regras.status_encerrados.solicitacao);
+    expect(r.motivo === 'encerrado').toBe(encerrado);
+    expect(isEncerrado(status, regras.status_encerrados.solicitacao)).toBe(encerrado);
+    if (encerrado) expect(r).toEqual({ elegivel: false, motivo: 'encerrado', diasAtraso: null });
+  });
+
+  it('sem lista de encerrados (ou sem status) nada é considerado encerrado', () => {
+    expect(isElegivel({ prazo: null, status: 'Concluída' }, '2026-11-28')).toBe(true);
+    expect(isEncerrado(undefined, ['Concluída'])).toBe(false);
+  });
+
   it('hoje inválido é rejeitado', () => {
     expect(() => avaliarElegibilidade({ prazo: null }, '28/11/2026')).toThrow('Data de referência inválida');
   });
@@ -102,6 +123,44 @@ describe('avaliar (motor)', () => {
       { itemTipo: 'solicitacao', itemId: '4', motivo: 'prazo_futuro' },
       { itemTipo: 'processo', itemId: '71', motivo: 'prazo_futuro' },
     ]);
+  });
+
+  it('ignora solicitações e processos encerrados (concluídos/cancelados), com ou sem prazo', () => {
+    const r = avaliar(
+      entrada({
+        solicitacoes: [
+          sol('1', null, { status: 'Concluída' }),
+          sol('2', '2026-09-01', { status: 'Cancelada' }),
+          sol('3', null),
+        ],
+        processos: [{ ...proc('70', '2026-11-10'), status: 'Concluído' }, proc('71', '2026-11-10')],
+        interacoes: [],
+        estado: validarEstado({
+          itens: [{ itemTipo: 'solicitacao', itemId: '1', vezesCobrado: 5, ultimaCobrancaEm: '2026-11-01', discordanciaAberta: false }],
+        }),
+      }),
+    );
+    expect(r.avaliacoes.map((a) => `${a.decisao.item_tipo}:${a.decisao.item_id}`)).toEqual(['solicitacao:3', 'processo:71']);
+    expect(r.naoElegiveis).toEqual([
+      { itemTipo: 'solicitacao', itemId: '1', motivo: 'encerrado' },
+      { itemTipo: 'solicitacao', itemId: '2', motivo: 'encerrado' },
+      { itemTipo: 'processo', itemId: '70', motivo: 'encerrado' },
+    ]);
+  });
+
+  it('a lista de encerrados é configurável pelo arquivo de regras', () => {
+    const json = regrasJson();
+    json.status_encerrados = { formato: 'teste', solicitacao: ['Arquivada'], processo: ['Arquivado'] };
+    const r = avaliar(
+      entrada({
+        regras: validarRegras(json),
+        solicitacoes: [sol('1', null, { status: 'Arquivada' }), sol('2', null, { status: 'Concluída' })],
+        processos: [],
+        interacoes: [],
+      }),
+    );
+    expect(r.avaliacoes.map((a) => a.decisao.item_id)).toEqual(['2']);
+    expect(r.naoElegiveis).toEqual([{ itemTipo: 'solicitacao', itemId: '1', motivo: 'encerrado' }]);
   });
 
   it('cada Decisao grava regra_versao_id, ação da tabela e justificativa com dados e regra (AC 6)', () => {
