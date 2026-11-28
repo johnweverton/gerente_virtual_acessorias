@@ -1,0 +1,33 @@
+{
+  "descricao": "Atrasada e sem comentário há 4 dias (>= N=3): cobrar o responsável",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [
+    {
+      "id": "i1",
+      "solicitacao_id": "1",
+      "autor_id": "101",
+      "texto_mascarado": "Iniciei a conferência.",
+      "criado_em": "2026-11-24T10:00:00"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "parada",
+    "acao": "cobrar_motivo_e_proximo_passo",
+    "destinatarios": [
+      "101"
+    ],
+    "publico": "interno"
+  }
+}

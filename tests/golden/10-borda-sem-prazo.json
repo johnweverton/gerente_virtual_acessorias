@@ -1,0 +1,25 @@
+{
+  "descricao": "Sem prazo entra no motor; sem comentários vira parada",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": null,
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "parada",
+    "acao": "cobrar_motivo_e_proximo_passo",
+    "destinatarios": [
+      "101"
+    ],
+    "publico": "interno"
+  }
+}

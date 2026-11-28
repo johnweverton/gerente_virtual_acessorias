@@ -1,0 +1,31 @@
+{
+  "descricao": "Último comentário há N-1=2 dias: acompanhada",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [
+    {
+      "id": "i1",
+      "solicitacao_id": "1",
+      "autor_id": "101",
+      "texto_mascarado": "Sem novidades.",
+      "criado_em": "2026-11-26T08:00:00"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "acompanhada",
+    "acao": "nao_cobrar_entra_no_resumo",
+    "destinatarios": [],
+    "publico": null
+  }
+}

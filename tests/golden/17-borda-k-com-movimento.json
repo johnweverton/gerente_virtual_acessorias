@@ -1,0 +1,42 @@
+{
+  "descricao": "K cobranças mas houve comentário após a última cobrança: não escala",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [
+    {
+      "id": "i1",
+      "solicitacao_id": "1",
+      "autor_id": "101",
+      "texto_mascarado": "Enviei a guia hoje.",
+      "criado_em": "2026-11-27T10:00:00"
+    }
+  ],
+  "estado": {
+    "itens": [
+      {
+        "itemTipo": "solicitacao",
+        "itemId": "1",
+        "vezesCobrado": 3,
+        "ultimaCobrancaEm": "2026-11-26",
+        "discordanciaAberta": false
+      }
+    ]
+  },
+  "esperado": {
+    "elegivel": true,
+    "situacao": "acompanhada",
+    "acao": "nao_cobrar_entra_no_resumo",
+    "destinatarios": [],
+    "publico": null
+  }
+}

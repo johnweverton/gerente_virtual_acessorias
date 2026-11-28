@@ -1,0 +1,33 @@
+{
+  "descricao": "Aguardando cliente: pedir documento ao contato da empresa (Fase 3, reservado)",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [
+    {
+      "id": "i1",
+      "solicitacao_id": "1",
+      "autor_id": "101",
+      "texto_mascarado": "Aguardando cliente enviar o extrato de outubro.",
+      "criado_em": "2026-11-21T09:00:00"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "depende_cliente",
+    "acao": "pedir_documento_ao_cliente",
+    "destinatarios": [
+      "501"
+    ],
+    "publico": "cliente"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "itens": [
+    { "itemTipo": "solicitacao", "itemId": "9001", "vezesCobrado": 2, "ultimaCobrancaEm": "2026-11-25", "discordanciaAberta": false },
+    { "itemTipo": "solicitacao", "itemId": "9002", "vezesCobrado": 0, "ultimaCobrancaEm": null, "discordanciaAberta": true },
+    { "itemTipo": "processo", "itemId": "7001", "vezesCobrado": 3, "ultimaCobrancaEm": "2026-11-26", "discordanciaAberta": false }
+  ]
+}

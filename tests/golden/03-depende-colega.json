@@ -1,0 +1,33 @@
+{
+  "descricao": "Comentário cita colega cadastrado: cobrar quem trava",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [
+    {
+      "id": "i1",
+      "solicitacao_id": "1",
+      "autor_id": "101",
+      "texto_mascarado": "Aguardando Bruno Fictício conferir a planilha.",
+      "criado_em": "2026-11-20T09:00:00"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "depende_colega",
+    "acao": "cobrar_quem_trava",
+    "destinatarios": [
+      "102"
+    ],
+    "publico": "interno"
+  }
+}

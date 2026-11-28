@@ -1,0 +1,26 @@
+{
+  "descricao": "Atraso de 58 dias (>= limite 30): ação enérgica para responsável + líder",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-10-01",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "grave",
+    "acao": "pedir_acao_energica",
+    "destinatarios": [
+      "101",
+      "103"
+    ],
+    "publico": "interno"
+  }
+}

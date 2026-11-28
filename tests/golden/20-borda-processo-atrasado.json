@@ -1,0 +1,24 @@
+{
+  "descricao": "Processo atrasado sem estado: parada para o responsável",
+  "processos": [
+    {
+      "id": "70",
+      "acessorias_id": "70",
+      "empresa_id": "501",
+      "matriz": "Abertura de empresa",
+      "passo_atual": "Registro na Junta",
+      "responsavel_id": "102",
+      "prazo": "2026-11-15",
+      "status": "Em andamento"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "parada",
+    "acao": "cobrar_motivo_e_proximo_passo",
+    "destinatarios": [
+      "102"
+    ],
+    "publico": "interno"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "descricao": "Grave vence orgao_publico_protocolo pela precedência",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-09-30",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [
+    {
+      "id": "i1",
+      "solicitacao_id": "1",
+      "autor_id": "101",
+      "texto_mascarado": "Processo protocolado na Receita Federal.",
+      "criado_em": "2026-11-27T10:00:00"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "grave",
+    "acao": "pedir_acao_energica",
+    "destinatarios": [
+      "101",
+      "103"
+    ],
+    "publico": "interno"
+  }
+}

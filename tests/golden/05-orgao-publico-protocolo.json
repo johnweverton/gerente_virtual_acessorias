@@ -1,0 +1,32 @@
+{
+  "descricao": "Protocolo em órgão público: acompanhamento, não cobrança",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [
+    {
+      "id": "i1",
+      "solicitacao_id": "1",
+      "autor_id": "101",
+      "texto_mascarado": "Protocolo nº 2026.123456 na Junta Comercial, em análise.",
+      "criado_em": "2026-11-18T09:00:00"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "orgao_publico_protocolo",
+    "acao": "acompanhar_sem_cobrar",
+    "destinatarios": [],
+    "publico": null,
+    "protocolo": "2026.123456"
+  }
+}

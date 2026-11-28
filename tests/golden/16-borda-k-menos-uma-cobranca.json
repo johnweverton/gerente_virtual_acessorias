@@ -1,0 +1,36 @@
+{
+  "descricao": "K-1=2 cobranças: ainda não escala (parada)",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [],
+  "estado": {
+    "itens": [
+      {
+        "itemTipo": "solicitacao",
+        "itemId": "1",
+        "vezesCobrado": 2,
+        "ultimaCobrancaEm": "2026-11-27",
+        "discordanciaAberta": false
+      }
+    ]
+  },
+  "esperado": {
+    "elegivel": true,
+    "situacao": "parada",
+    "acao": "cobrar_motivo_e_proximo_passo",
+    "destinatarios": [
+      "101"
+    ],
+    "publico": "interno"
+  }
+}

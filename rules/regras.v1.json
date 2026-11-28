@@ -1,0 +1,75 @@
+{
+  "versao": "regras.v1",
+  "autor": "@pm (Morgan) — proposta inicial; aguardando decisão do gestor",
+  "motivo": "Versão inicial do Épico 1 (modo sombra) para exercitar o motor e os casos-ouro.",
+  "vigente_desde": "2026-11-28",
+  "provisorio": true,
+  "observacoes": [
+    "PROVISÓRIO (CON-14): N, K e os limites de grave são placeholders; não são decisão do gestor.",
+    "Precedência: provisória — confirmar com o gestor (Decisão do PO 2).",
+    "N é contado em dias corridos no Épico 1; dias úteis e feriados entram no Épico 2.",
+    "grave usa só dias de atraso: o Épico 1 não tem histórico de prorrogações."
+  ],
+  "parametros": {
+    "N": 3,
+    "K": 3,
+    "grave": {
+      "dias_atraso": 30
+    }
+  },
+  "precedencia": {
+    "status": "provisória — confirmar com o gestor",
+    "ordem": [
+      "em_validacao",
+      "sem_retorno",
+      "grave",
+      "orgao_publico_protocolo",
+      "depende_cliente",
+      "depende_colega",
+      "acompanhada",
+      "parada"
+    ]
+  },
+  "palavras_chave": {
+    "depende_cliente": [
+      "aguardando cliente",
+      "aguardando o cliente",
+      "aguardando retorno do cliente",
+      "aguardando documento do cliente",
+      "aguardando documentos do cliente",
+      "cliente não enviou",
+      "cliente ainda não enviou",
+      "pendente com o cliente",
+      "depende do cliente",
+      "cobrar o cliente"
+    ],
+    "orgao_publico": {
+      "protocolo": ["protocolo", "protocolado", "protocolada"],
+      "orgaos": [
+        "receita federal",
+        "rfb",
+        "junta comercial",
+        "jucesp",
+        "prefeitura",
+        "sefaz",
+        "secretaria da fazenda",
+        "inss",
+        "caixa econômica",
+        "ministério do trabalho"
+      ]
+    },
+    "depende_colega": [
+      "aguardando",
+      "esperando",
+      "depende de",
+      "depende do",
+      "depende da",
+      "dependendo de",
+      "dependendo do",
+      "dependendo da",
+      "pendente com",
+      "com o colega",
+      "com a colega"
+    ]
+  }
+}

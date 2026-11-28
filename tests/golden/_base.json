@@ -1,0 +1,59 @@
+{
+  "hoje": "2026-11-28",
+  "colaboradores": [
+    {
+      "id": "101",
+      "acessorias_user_id": "101",
+      "nome": "Ana Fictícia",
+      "email": null,
+      "whatsapp": null,
+      "departamento_id": "10",
+      "lider_id": "103",
+      "modo_envio": "sombra"
+    },
+    {
+      "id": "102",
+      "acessorias_user_id": "102",
+      "nome": "Bruno Fictício",
+      "email": null,
+      "whatsapp": null,
+      "departamento_id": "10",
+      "lider_id": "103",
+      "modo_envio": "sombra"
+    },
+    {
+      "id": "103",
+      "acessorias_user_id": "103",
+      "nome": "Carla Líder",
+      "email": null,
+      "whatsapp": null,
+      "departamento_id": "10",
+      "lider_id": null,
+      "modo_envio": "sombra"
+    },
+    {
+      "id": "104",
+      "acessorias_user_id": "104",
+      "nome": "Davi Setor Dois",
+      "email": null,
+      "whatsapp": null,
+      "departamento_id": "20",
+      "lider_id": null,
+      "modo_envio": "sombra"
+    }
+  ],
+  "departamentos": [
+    {
+      "id": "10",
+      "acessorias_id": "10",
+      "nome": "Fiscal",
+      "lider_id": "103"
+    },
+    {
+      "id": "20",
+      "acessorias_id": "20",
+      "nome": "Pessoal",
+      "lider_id": "105"
+    }
+  ]
+}

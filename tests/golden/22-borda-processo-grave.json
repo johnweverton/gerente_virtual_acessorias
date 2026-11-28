@@ -1,0 +1,25 @@
+{
+  "descricao": "Processo com 45 dias de atraso: grave",
+  "processos": [
+    {
+      "id": "70",
+      "acessorias_id": "70",
+      "empresa_id": "501",
+      "matriz": "Abertura de empresa",
+      "passo_atual": "Registro na Junta",
+      "responsavel_id": "102",
+      "prazo": "2026-10-14",
+      "status": "Em andamento"
+    }
+  ],
+  "esperado": {
+    "elegivel": true,
+    "situacao": "grave",
+    "acao": "pedir_acao_energica",
+    "destinatarios": [
+      "102",
+      "103"
+    ],
+    "publico": "interno"
+  }
+}

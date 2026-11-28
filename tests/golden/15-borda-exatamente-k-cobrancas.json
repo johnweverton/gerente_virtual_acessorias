@@ -1,0 +1,36 @@
+{
+  "descricao": "Exatamente K=3 cobranças e nenhuma interação: sem_retorno",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-20",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [],
+  "estado": {
+    "itens": [
+      {
+        "itemTipo": "solicitacao",
+        "itemId": "1",
+        "vezesCobrado": 3,
+        "ultimaCobrancaEm": "2026-11-27",
+        "discordanciaAberta": false
+      }
+    ]
+  },
+  "esperado": {
+    "elegivel": true,
+    "situacao": "sem_retorno",
+    "acao": "escalar_ao_lider",
+    "destinatarios": [
+      "103"
+    ],
+    "publico": "interno"
+  }
+}

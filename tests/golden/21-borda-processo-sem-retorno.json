@@ -1,0 +1,35 @@
+{
+  "descricao": "Processo cobrado K vezes: escalar ao líder",
+  "processos": [
+    {
+      "id": "70",
+      "acessorias_id": "70",
+      "empresa_id": "501",
+      "matriz": "Abertura de empresa",
+      "passo_atual": "Registro na Junta",
+      "responsavel_id": "102",
+      "prazo": "2026-11-15",
+      "status": "Em andamento"
+    }
+  ],
+  "estado": {
+    "itens": [
+      {
+        "itemTipo": "processo",
+        "itemId": "70",
+        "vezesCobrado": 3,
+        "ultimaCobrancaEm": "2026-11-26",
+        "discordanciaAberta": false
+      }
+    ]
+  },
+  "esperado": {
+    "elegivel": true,
+    "situacao": "sem_retorno",
+    "acao": "escalar_ao_lider",
+    "destinatarios": [
+      "103"
+    ],
+    "publico": "interno"
+  }
+}

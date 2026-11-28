@@ -1,0 +1,40 @@
+{
+  "descricao": "Discordância aberta + K cobranças + grave: em_validacao vence pela precedência",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-10-01",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [],
+  "estado": {
+    "itens": [
+      {
+        "itemTipo": "solicitacao",
+        "itemId": "1",
+        "vezesCobrado": 5,
+        "ultimaCobrancaEm": "2026-11-27",
+        "discordanciaAberta": true
+      }
+    ]
+  },
+  "esperado": {
+    "elegivel": true,
+    "situacao": "em_validacao",
+    "acao": "suspender_cobranca",
+    "destinatarios": [],
+    "publico": null,
+    "aplicaveis": [
+      "em_validacao",
+      "sem_retorno",
+      "grave",
+      "parada"
+    ]
+  }
+}

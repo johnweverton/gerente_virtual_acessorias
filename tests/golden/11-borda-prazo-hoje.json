@@ -1,0 +1,20 @@
+{
+  "descricao": "Prazo igual a hoje não é elegível ([AUTO-DECISION] EPIC §7)",
+  "solicitacoes": [
+    {
+      "id": "1",
+      "acessorias_id": "1",
+      "empresa_id": "501",
+      "titulo": "Solicitação de teste",
+      "responsavel_id": "101",
+      "prazo": "2026-11-28",
+      "status": "Aberta",
+      "atualizado_em": null
+    }
+  ],
+  "interacoes": [],
+  "esperado": {
+    "elegivel": false,
+    "motivo": "prazo_hoje"
+  }
+}
