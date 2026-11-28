@@ -1,0 +1,11 @@
+schema: 1
+story: "2.3"
+story_title: "Store de estado, outbox persistente e auditoria"
+gate: PASS
+status_reason: >-
+  ACs 1-8 atendidos. Mesmos testes de contrato para InMemoryStore e FileStore; escrita atômica com .bak;
+  arquivo corrompido nunca é sobrescrito; trava entre processos; aplicarEnvio idempotente; cadastro do
+  time validado (inclusive proibição do modo automático); preview --dados só lê.
+reviewer: "Quinn (Test Architect)"
+reviewed_revision: "40fccab"
+updated: "2026-11-28"

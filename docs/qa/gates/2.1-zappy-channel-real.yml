@@ -1,0 +1,17 @@
+schema: 1
+story: "2.1"
+story_title: "ZappyChannel real (envio, status, conexões e templates)"
+gate: PASS
+status_reason: >-
+  ACs 1-8 atendidos. Contrato conforme o spike; erros classificados (retentavel/definitiva/janela_24h),
+  sem expor a chave e com mascaramento do eco do servidor; status mapeado para o outbox (com falhou).
+  Teste real somente leitura confirmou a conexão por QR (whatsmeow). Nenhuma credencial versionada
+  (verificado: .env ignorado, chave e subdomínio ausentes do repositório).
+reviewer: "Quinn (Test Architect)"
+reviewed_revision: "40fccab"
+updated: "2026-11-28"
+top_issues:
+  - id: OBS-001
+    severity: low
+    finding: "O formato do ID devolvido pelo envio (POST /api/send) ainda não foi visto numa resposta real."
+    suggested_action: "Confirmar no primeiro envio real da 2.8 (extrairIdEnvio aceita id, messageId, message.id e data.id)."

@@ -1,0 +1,22 @@
+schema: 1
+story: "2.6"
+story_title: "Rodada assistida por CLI (cobrar, fila, enviar, conferir)"
+gate: FAIL
+status_reason: >-
+  Fluxo ponta a ponta funciona (cobrar → fila → enviar → respostas → conferir), com idempotência,
+  auditoria, varredura de segredos e bloqueio do modo automático. Porém há um defeito que contraria a
+  regra do guia (FR-15): a conferência do meio-dia gera RETORNO (nova cobrança, conta para o K) para itens
+  cuja discordância está aberta. No próprio teste ponta a ponta, o colaborador 201 discorda e, em seguida,
+  recebe um retorno cobrando os mesmos itens. Item em validação não pode ser cobrado até o gestor decidir.
+reviewer: "Quinn (Test Architect)"
+reviewed_revision: "40fccab"
+updated: "2026-11-28"
+top_issues:
+  - id: REGRA-001
+    severity: high
+    finding: "conferir não consulta discordanciaAberta no Store; itens em validação entram no retorno."
+    suggested_action: "Tratar item com discordância aberta como 'em_validacao': fora do retorno e do reconhecimento, contado à parte. Teste: discordância → conferir não cobra o item."
+  - id: ENVIO-001
+    severity: medium
+    finding: "Se o processo cair entre o envio pelo Zappy e a gravação de 'enviada', a reexecução de 'enviar --confirmar' reenvia a mesma mensagem."
+    suggested_action: "Gravar um marcador 'enviando:<id>' antes de chamar o canal; na reexecução, mensagem com marcador e ainda 'aprovada' não é reenviada e aparece como 'pendente de verificação'."

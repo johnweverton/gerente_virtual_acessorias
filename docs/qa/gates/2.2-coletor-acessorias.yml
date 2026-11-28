@@ -1,0 +1,16 @@
+schema: 1
+story: "2.2"
+story_title: "Coletor real da Acessórias (CLI coletar)"
+gate: PASS
+status_reason: >-
+  ACs atendidos; desvio do AC 3 aceito (o formato das fixtures já é o bruto da API, gravado uma vez,
+  já mascarado). Falha parcial isolada por recurso, 401/403 interrompe, cursor só avança no sucesso,
+  integração coletar → preview com as mesmas decisões. Rate limit coberto pelos testes da 1.2.
+reviewer: "Quinn (Test Architect)"
+reviewed_revision: "40fccab"
+updated: "2026-11-28"
+top_issues:
+  - id: OBS-002
+    severity: low
+    finding: "Sem token da Acessórias, nada foi testado contra a API real (nomes de campo seguem estimados, R1)."
+    suggested_action: "Primeira coleta real na 2.8, conferindo o mapper com o bruto gravado."
