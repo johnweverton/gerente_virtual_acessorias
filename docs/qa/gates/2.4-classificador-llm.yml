@@ -1,18 +1,16 @@
 schema: 1
 story: "2.4"
 story_title: "Classificador de comentários com o Claude"
-gate: CONCERNS
+gate: PASS
 status_reason: >-
-  ACs atendidos e motor intacto (pré-classificação). Saída estruturada validada, fallback heurístico,
-  cache por hash, varredura de segredos no payload e desvio do modelo padrão documentado.
-  CONCERN (medium): todas as solicitações com comentário vão ao modelo, inclusive as que o motor nunca
-  vai cobrar (prazo futuro, prazo hoje, encerradas). Nas fixtures são 3 de 13 (23%); no escritório real,
-  com muitos prazos futuros, tende a ser a maioria das chamadas, isto é, custo e latência sem efeito.
+  QA Loop iteração 2 (732ebcb): CUSTO-001 resolvido. O pré-classificador recebe a data de referência e só
+  envia ao modelo solicitações elegíveis (atrasadas ou sem prazo, não encerradas); o cobrar passa o kv do
+  Store como cache. Teste de mutação: a versão anterior de src/cli/classificar.ts faz o teste novo falhar.
+  CORREÇÃO DA MEDIÇÃO DA ITERAÇÃO 1: o número "3 de 13 (23%)" estava errado. As 3 solicitações não
+  elegíveis das fixtures não têm comentários e nunca iriam ao modelo; o desperdício nas fixtures era zero.
+  O risco era real só para itens não elegíveis com comentários (comum em produção), e é isso que o teste
+  novo cobre, com uma solicitação encerrada comentada.
 reviewer: "Quinn (Test Architect)"
-reviewed_revision: "40fccab"
+reviewed_revision: "732ebcb"
+iteration: 2
 updated: "2026-11-28"
-top_issues:
-  - id: CUSTO-001
-    severity: medium
-    finding: "preClassificadorLlm envia ao modelo solicitações não elegíveis."
-    suggested_action: "Filtrar pela elegibilidade do motor (atrasado ou sem prazo, não encerrado) antes do classificarLote, com teste."

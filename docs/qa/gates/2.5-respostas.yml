@@ -3,13 +3,9 @@ story: "2.5"
 story_title: "Recebimento e interpretação de respostas"
 gate: PASS
 status_reason: >-
-  ACs 1-6 atendidos; premissas do polling validadas em leitura real. Idempotência por IDs processados,
-  vínculo restrito ao dia e ao dia útil anterior, discordância abre em_validacao, tudo auditado e mascarado.
+  QA Loop iteração 2 (732ebcb): OBS-003 resolvido; dateFrom começa um dia antes de since e o corte exato
+  continua pelo createdAt (teste atualizado). Demais conclusões da iteração 1 mantidas.
 reviewer: "Quinn (Test Architect)"
-reviewed_revision: "40fccab"
+reviewed_revision: "732ebcb"
+iteration: 2
 updated: "2026-11-28"
-top_issues:
-  - id: OBS-003
-    severity: low
-    finding: "dateFrom usa a data UTC de 'since'; se o servidor interpreta dateFrom no fuso de São Paulo, respostas entre 21h e 24h do dia anterior podem ficar de fora da primeira página filtrada."
-    suggested_action: "Usar dateFrom um dia antes e manter o filtro por createdAt >= since (custo desprezível)."
