@@ -4,6 +4,8 @@ story_title: "Motor de regras determinístico + casos-ouro"
 gate: PASS
 status_reason: "ACs 1-9 atendidos. Elegibilidade correta (encerrados fora, prazo hoje/futuro fora, sem prazo dentro); precedência parametrizada e marcada provisória; depende_colega cobra quem trava (quem_trava_id, nunca o próprio autor); 26 casos-ouro incluindo bordas e conflitos."
 reviewer: "Quinn (Test Architect)"
+reviewed_revision: "d0e2e5c"
+regression: "2026-11-28 em primeiro plano sobre d0e2e5c: lint, typecheck, 501/501 testes, build, CLI preview (exit 0, 0 vazamentos, 0 pedidos de mudança de prazo)"
 updated: "2026-11-28"
 waiver: { active: false }
 checks:

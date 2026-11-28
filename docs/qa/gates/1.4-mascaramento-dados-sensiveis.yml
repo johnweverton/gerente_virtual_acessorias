@@ -11,6 +11,8 @@ status_reason: >-
   para "senha:". Mitigação: orientar o time a não registrar credenciais em comentário. 501/501 testes,
   lint, typecheck e build verdes.
 reviewer: "Quinn (Test Architect)"
+reviewed_revision: "d0e2e5c"
+regression: "2026-11-28 em primeiro plano sobre d0e2e5c: lint, typecheck, 501/501 testes, build, CLI preview (exit 0, 0 vazamentos, 0 pedidos de mudança de prazo)"
 updated: "2026-11-28"
 iteration: 2
 debt:

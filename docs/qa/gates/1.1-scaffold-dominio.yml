@@ -4,6 +4,8 @@ story_title: "Scaffold do projeto e modelo de domínio"
 gate: PASS
 status_reason: "ACs 1-8 atendidos; base strict/NodeNext, fetch bloqueado nos testes, .gitignore e .env.example (valores vazios) corretos; nenhum segredo versionado."
 reviewer: "Quinn (Test Architect)"
+reviewed_revision: "d0e2e5c"
+regression: "2026-11-28 em primeiro plano sobre d0e2e5c: lint, typecheck, 501/501 testes, build, CLI preview (exit 0, 0 vazamentos, 0 pedidos de mudança de prazo)"
 updated: "2026-11-28"
 waiver: { active: false }
 checks:

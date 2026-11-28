@@ -7,6 +7,8 @@ status_reason: >-
   o snapshot foi regenerado e o diff só devolve o ')' do título 9113; a varredura ponta a ponta detecta
   vazamento parcial e cobre segredo com espaço.
 reviewer: "Quinn (Test Architect)"
+reviewed_revision: "d0e2e5c"
+regression: "2026-11-28 em primeiro plano sobre d0e2e5c: lint, typecheck, 501/501 testes, build, CLI preview (exit 0, 0 vazamentos, 0 pedidos de mudança de prazo)"
 updated: "2026-11-28"
 iteration: 1
 history:

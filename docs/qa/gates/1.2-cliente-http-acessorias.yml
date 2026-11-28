@@ -4,6 +4,8 @@ story_title: "Cliente HTTP da Acessórias"
 gate: PASS
 status_reason: "ACs 1-10 atendidos: fetch/relógio injetáveis, Bearer, baseUrl sem host padrão, janela deslizante 90 req/min, 429 com backoff+jitter, 200 com Erro tipado e mascarado, paginação, datas, DtLastDH (CON-3), mapper único marcado 'formato não confirmado'."
 reviewer: "Quinn (Test Architect)"
+reviewed_revision: "d0e2e5c"
+regression: "2026-11-28 em primeiro plano sobre d0e2e5c: lint, typecheck, 501/501 testes, build, CLI preview (exit 0, 0 vazamentos, 0 pedidos de mudança de prazo)"
 updated: "2026-11-28"
 waiver: { active: false }
 checks:
