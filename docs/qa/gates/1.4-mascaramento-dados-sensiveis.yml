@@ -1,76 +1,67 @@
 schema: 1
 story: "1.4"
 story_title: "Mascaramento de dados sensíveis"
-gate: FAIL
-status_reason: "AC 2 não atendido (o texto ao redor do segredo não é preservado) e vazamento parcial de senha entre aspas com espaço. Ambos reproduzidos em mask() e o primeiro visível na prévia da 1.6."
+gate: CONCERNS
+status_reason: >-
+  QA Loop iteração 1 (commit db01a21): as correções obrigatórias SEC-001 e SEC-002 estão resolvidas
+  e o AC 2 foi atendido; TEST-001 também resolvido. Resta só SEC-003 parcial (medium, não bloqueante):
+  chave/token curtos com ':'/'=' sem padrão próprio.
 reviewer: "Quinn (Test Architect)"
 updated: "2026-11-28"
+iteration: 1
+history:
+  - { iteration: 0, gate: FAIL, date: "2026-11-28", reason: "SEC-001 (AC 2) e SEC-002 (vazamento parcial)" }
+  - { iteration: 1, gate: CONCERNS, date: "2026-11-28", reason: "SEC-001/SEC-002/TEST-001 resolvidos; SEC-003 parcial" }
 waiver: { active: false }
 checks:
   lint: PASS
   typecheck: PASS
-  tests: PASS         # 457/457 (os testes atuais não cobrem o defeito; o snapshot da 1.6 o congela)
+  tests: PASS         # 16 arquivos, 487 testes verdes
   build: PASS
-  coverage: PASS      # src/privacy 98,24% stmts / 95,83% branches / 100% linhas
-  cli_preview: PASS   # exit 0, mas exibe o defeito SEC-001
+  coverage: PASS      # src/privacy 100% stmts / 98% branches / 100% linhas
+  cli_preview: PASS   # título 9113 = "Guia do Simples Nacional (senha do portal: [REDACTED])"; JSON sem segredo nem fragmento
 seven_checks:
-  code_review: FAIL
-  unit_tests: CONCERNS
-  acceptance_criteria: FAIL     # AC 2
+  code_review: PASS
+  unit_tests: PASS
+  acceptance_criteria: PASS
   no_regressions: PASS
-  performance: PASS
-  security: FAIL
+  performance: PASS   # sondagem adversarial 50-100 mil caracteres < 20 ms
+  security: CONCERNS
   documentation: PASS
-top_issues:
+resolved:
   - id: "SEC-001"
-    severity: high
-    refs: ["src/privacy/mask.ts:69 (const VALOR = ([^\\s]+))", "src/privacy/mask.ts:94"]
-    finding: >-
-      O valor do padrão 'senha' consome a pontuação final que não faz parte do segredo. Reproduzido:
-      'Guia (senha do portal: Simples#Fict2026)' -> 'Guia (senha do portal: [REDACTED]' (perde ')');
-      'senha: abc123, enviar' -> 'senha: [REDACTED] enviar' (perde ',');
-      'senha: abc123.' -> 'senha: [REDACTED]' (perde '.').
-      Viola o AC 2 ("preservando o restante do texto legível"). Aparece na prévia da 1.6 (item 4 da Ana)
-      e está congelado em tests/cli/__snapshots__/preview.test.ts.snap (linhas 202 e 358).
-    suggested_action: >-
-      Delimitar o valor: não incluir ')' / ']' / '}' de fechamento quando houver a abertura correspondente
-      antes da palavra-chave na mesma linha, e não incluir '.', ',' ou ';' finais quando seguidos de espaço
-      ou do fim do texto. Adicionar casos de tabela (parênteses, vírgula, ponto final) em
-      tests/privacy/mask.test.ts e regenerar os snapshots da 1.6 de forma explícita, conferindo que ')' volta ao título.
+    resolution: >-
+      '.', ',' e ';' finais e ')'/']'/'}' que fecham uma abertura anterior na linha ficam no texto;
+      ')' sem abertura continua com o segredo. Coberto por testes de tabela e pelo snapshot da 1.6.
   - id: "SEC-002"
-    severity: high
-    refs: ["src/privacy/mask.ts:69", "src/privacy/mask.ts:94"]
-    finding: >-
-      Vazamento parcial: uma senha entre aspas com espaço só tem a primeira palavra mascarada.
-      'senha: "minha senha"' -> 'senha: [REDACTED] senha"'.
-    suggested_action: >-
-      Quando o valor começar com aspas (" ou '), capturar até a aspa de fechamento na mesma linha.
-      Adicionar caso de tabela positivo e incluir um segredo com espaço entre aspas em SEGREDOS_PLANTADOS
-      e nas fixtures do preview.
+    resolution: "Valores entre aspas (\", ', “”) são mascarados por inteiro; segredo plantado 'Girassol Ventania 88'."
+  - id: "TEST-001"
+    resolution: "O harness detecta vazamento parcial por token (divisão por espaço) de 4+ caracteres; tem teste próprio."
+top_issues:
   - id: "SEC-003"
     severity: medium
-    refs: ["src/privacy/mask.ts:93-96"]
+    refs: ["src/privacy/mask.ts"]
     finding: >-
-      Falsos negativos em português comum: 'a senha do portal é Xyz@2026' e 'senha abc123' (sem ':' ou '=')
-      não são mascarados; 'api_key=sk-abc123def456' (menos de 24 caracteres) também passa. Isso não está
-      na letra do AC 1, mas o objetivo da story é o FR-8.
-    suggested_action: >-
-      Recomendado, não bloqueante: aceitar 'é'/'eh' como separador do padrão senha e acrescentar um padrão
-      chave/token/api_key com ':' ou '='. Cobrir com testes de tabela.
-  - id: "TEST-001"
-    severity: medium
+      Parcial: 'a senha do portal é Xyz@2026' agora é mascarado. Continuam fora: 'api_key=sk-abc123def456'
+      e 'token: abc123' com menos de 24 caracteres (não há padrão por palavra-chave), e, de propósito,
+      'a senha é Girassol' (sem dígito/símbolo/aspas) e 'senha abc123' (sem separador).
+    suggested_action: "Adicionar padrão (api[_-]?key|token|chave|secret) + ':'/'=' com testes de tabela."
+  - id: "TEST-002"
+    severity: low
     refs: ["tests/helpers/secret-scan.ts"]
-    finding: >-
-      A varredura só procura literais inteiros de SEGREDOS_PLANTADOS. Ela não detecta vazamento parcial
-      (SEC-002) nem excesso de mascaramento (SEC-001) e passou com os dois defeitos presentes.
-    suggested_action: >-
-      Acrescentar asserções de preservação (o texto em volta do segredo, como o ')' do título 9113, continua
-      na saída) e plantar segredos com espaço.
+    finding: "A detecção parcial é por token separado por espaço; um fragmento de segredo de uma palavra (ex.: 'Simples#Fict' de 'Simples#Fict2026') não é detectado."
+    suggested_action: "Opcional: procurar substrings de N+ caracteres de cada segredo."
+  - id: "SEC-004"
+    severity: low
+    refs: ["src/privacy/mask.ts (PONTUACAO_FINAL)"]
+    finding: "Uma senha que termina com '.', ',' ou ';' perde esse caractere para o texto (vaza 1 caractere). 'senha: (abc123)' -> 'senha: [REDACTED])' (')' órfão, sem vazamento)."
+    suggested_action: "Troca aceita; documentar. Sem ação obrigatória."
 nfr_validation:
-  security: { status: FAIL, notes: "SEC-002 (vazamento parcial) e SEC-003 (falsos negativos). Nenhum segredo real no repo nem no histórico." }
-  performance: { status: PASS, notes: "Regex sem backtracking catastrófico (teste com 50 mil caracteres)." }
-  reliability: { status: PASS, notes: "Função pura, determinística e idempotente." }
-  maintainability: { status: PASS, notes: "Padrões configuráveis e extensíveis." }
-required_fixes:
-  - "SEC-001: src/privacy/mask.ts — o valor do padrão 'senha' não pode consumir ')'/']'/'}' de fechamento nem '.', ',' ou ';' finais. Incluir testes de tabela e regenerar o snapshot da 1.6 (o título 9113 deve terminar com '[REDACTED])')."
-  - "SEC-002: src/privacy/mask.ts — mascarar por inteiro um valor entre aspas com espaços. Incluir teste de tabela e um segredo plantado com espaço."
+  security: { status: CONCERNS, notes: "Sem vazamento nas fixtures e no CLI; SEC-003 residual." }
+  performance: { status: PASS, notes: "Lookbehinds e alternâncias sem degradação em entradas adversariais." }
+  reliability: { status: PASS, notes: "Função pura, determinística e idempotente (inclusive '[REDACTED])')." }
+  maintainability: { status: PASS, notes: "Padrões configuráveis e documentados." }
+recommendations:
+  future:
+    - { action: "Padrão por palavra-chave para api_key/token/chave curtos", refs: ["src/privacy/mask.ts"] }
+    - { action: "Detecção de fragmento por substring no harness", refs: ["tests/helpers/secret-scan.ts"] }

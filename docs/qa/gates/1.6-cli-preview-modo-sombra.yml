@@ -1,47 +1,41 @@
 schema: 1
 story: "1.6"
 story_title: "CLI gerente-virtual preview (modo sombra)"
-gate: CONCERNS
+gate: PASS
 status_reason: >-
-  ACs 1-9 atendidos: pipeline completo, saídas texto e json estáveis, códigos de saída 0/1/2/3 com erro
-  mascarado, --help e README, estado.json, deliveries ignorado, varredura ponta a ponta sem segredo literal
-  vazado; dist/ roda com node. CONCERNS porque a saída exibe o defeito SEC-001 da 1.4, e o snapshot aprovado o congela.
+  ACs 1-9 atendidos. As CONCERNS herdadas da 1.4 foram resolvidas no QA Loop iteração 1 (commit db01a21):
+  o snapshot foi regenerado e o diff só devolve o ')' do título 9113; a varredura ponta a ponta detecta
+  vazamento parcial e cobre segredo com espaço.
 reviewer: "Quinn (Test Architect)"
 updated: "2026-11-28"
+iteration: 1
+history:
+  - { iteration: 0, gate: CONCERNS, date: "2026-11-28", reason: "Defeito SEC-001 da 1.4 visível na prévia e congelado no snapshot; varredura só literal" }
+  - { iteration: 1, gate: PASS, date: "2026-11-28", reason: "Snapshot corrigido; harness com detecção parcial" }
 waiver: { active: false }
 checks:
   lint: PASS
   typecheck: PASS
-  tests: PASS         # 457/457
-  build: PASS         # node dist/cli/index.js preview (texto, json, erros) OK
-  coverage: PASS      # src/cli 98,85% stmts / 86,53% branches
-  cli_preview: PASS   # exit 0; defeito herdado da 1.4 no item 9113
+  tests: PASS         # 487/487
+  build: PASS         # node dist/cli/index.js preview OK
+  coverage: PASS
+  cli_preview: PASS   # exit 0; "(senha do portal: [REDACTED])"
 seven_checks:
   code_review: PASS
-  unit_tests: CONCERNS
+  unit_tests: PASS
   acceptance_criteria: PASS
   no_regressions: PASS
   performance: PASS
-  security: CONCERNS
+  security: PASS
   documentation: PASS
-top_issues:
+resolved:
   - id: "SEC-001"
-    severity: medium
-    refs: ["tests/cli/__snapshots__/preview.test.ts.snap:202", "tests/cli/__snapshots__/preview.test.ts.snap:358"]
-    finding: >-
-      A prévia mostra 'Guia do Simples Nacional (senha do portal: [REDACTED]' sem ')' (causa em
-      src/privacy/mask.ts, 1.4 SEC-001). O snapshot aprovado congela o texto errado.
-    suggested_action: "Depois da correção na 1.4, regenerar os snapshots de forma explícita e revisar o diff (só deve voltar o ')')."
+    resolution: "tests/cli/__snapshots__/preview.test.ts.snap regenerado; o diff só devolve o ')' (texto e JSON)."
   - id: "TEST-001"
-    severity: medium
-    refs: ["tests/cli/preview.test.ts:267-340"]
-    finding: "A varredura do AC 8 é efetiva para literais, mas não detecta vazamento parcial nem perda de texto não sensível."
-    suggested_action: "Acrescentar uma asserção de preservação do título 9113 com ')' e um segredo plantado com espaço (ver 1.4 TEST-001)."
+    resolution: "A varredura ponta a ponta usa o harness com detecção por token e o segredo 'Girassol Ventania 88'."
+top_issues: []
 nfr_validation:
-  security: { status: CONCERNS, notes: "Nenhum segredo plantado vazou; depende das correções da 1.4 (SEC-001/SEC-002)." }
+  security: { status: PASS, notes: "Nenhum segredo plantado nem fragmento na saída texto/json/outbox/erros." }
   performance: { status: PASS, notes: "Execução local em menos de 1 s." }
-  reliability: { status: PASS, notes: "Erros com código de saída; zero rede e zero variáveis de ambiente." }
+  reliability: { status: PASS, notes: "Códigos de saída; zero rede e zero variáveis de ambiente." }
   maintainability: { status: PASS, notes: "Formato JSON versionado (gerente-virtual.preview.v1)." }
-recommendations:
-  immediate:
-    - { action: "Regenerar o snapshot após o fix da 1.4 (SEC-001)", refs: ["tests/cli/__snapshots__/preview.test.ts.snap"] }
