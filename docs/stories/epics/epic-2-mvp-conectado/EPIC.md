@@ -1,6 +1,6 @@
 # Épico 2: MVP interno conectado (rodada assistida via Zappy)
 
-**Status:** InProgress — Parte A concluída (2.1 a 2.6 Done, gates PASS); Parte B: 2.7 em andamento; 2.8 e 2.9 aguardando credenciais · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
+**Status:** InProgress — Parte A concluída (2.1 a 2.6 Done, gates PASS); Parte B: 2.7 Done (gate CONCERNS); 2.8 e 2.9 pendentes · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
 **PRD:** [`docs/prd/prd.md`](../../../prd/prd.md) §8 · **Spike Zappy:** [`docs/research/2026-11-28-zappy-api-spike.md`](../../../research/2026-11-28-zappy-api-spike.md) · **Depende de:** Épico 1 (Done)
 
 ---
