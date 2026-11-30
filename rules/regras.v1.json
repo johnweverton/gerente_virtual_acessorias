@@ -9,7 +9,7 @@
     "Precedência: provisória — confirmar com o gestor (Decisão do PO 2).",
     "N é contado em dias corridos no Épico 1; dias úteis e feriados entram no Épico 2.",
     "grave usa só dias de atraso: o Épico 1 não tem histórico de prorrogações.",
-    "status_encerrados: formato não confirmado — valores de status da Acessórias a conferir com dado real (R1)."
+    "status_encerrados: Finalizada, Concluído e Desistência observados em dado real (2026-11-30); os demais não foram observados."
   ],
   "parametros": {
     "N": 3,
@@ -19,9 +19,9 @@
     }
   },
   "status_encerrados": {
-    "formato": "formato não confirmado — conferir com amostra real da Acessórias (R1)",
+    "formato": "formato não confirmado por completo: em 2026-11-30 foram observados Finalizada (solicitação), Concluído e Desistência (processo)",
     "solicitacao": ["Concluída", "Finalizada", "Fechada", "Encerrada", "Cancelada"],
-    "processo": ["Concluído", "Finalizado", "Encerrado", "Cancelado"]
+    "processo": ["Concluído", "Finalizado", "Encerrado", "Cancelado", "Desistência"]
   },
   "precedencia": {
     "status": "provisória — confirmar com o gestor",

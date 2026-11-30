@@ -6,7 +6,6 @@ import {
   PADROES_PADRAO,
   cpfValido,
   criarMask,
-  interacaoMascarada,
   mask,
   mensagemDeErroMascarada,
   padraoChaveApi,
@@ -229,9 +228,12 @@ describe('conversão para o domínio (AC 5)', () => {
     expect(paraTextoMascarado('abc', (t) => t.toUpperCase())).toBe('ABC');
   });
 
-  it('interacaoMascarada grava texto_mascarado já mascarado', () => {
-    const i = interacaoMascarada({ IntID: 1, IntAutorID: 7, IntTexto: 'senha: abc', IntData: '2026-11-20' }, '9');
-    expect(i).toEqual({ id: '1', solicitacao_id: '9', autor_id: '7', texto_mascarado: `senha: ${R}`, criado_em: '2026-11-20T00:00:00' });
+  it('solicitacaoMascarada grava texto_mascarado já mascarado', () => {
+    const raw = { SolID: '9', SolInteracoes: [[{ CmtUsuario: 'Ana', CmtDH: '20/11/2026', CmtText: 'senha: abc' }]] };
+    const usuarios = { ativos: new Set(['7']), porNome: new Map([['ana', '7']]) };
+    expect(solicitacaoMascarada(raw, mask, usuarios).interacoes).toEqual([
+      { id: '9-1', solicitacao_id: '9', autor_id: '7', texto_mascarado: `senha: ${R}`, criado_em: '2026-11-20T00:00:00' },
+    ]);
   });
 
   it('mensagemDeErroMascarada mascara Error e valores arbitrários', () => {
@@ -244,8 +246,8 @@ describe('varredura de segredos da função isolada (AC 4)', () => {
   const fixtures = ['../fixtures/acessorias/requests.json', '../fixtures/preview/requests.json'];
   const brutos = fixtures.flatMap((f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')) as unknown[]);
   const textosBrutos = brutos.flatMap((s) => {
-    const sol = s as { SolAssunto: string; SolInteracoes?: { IntTexto: string }[] };
-    return [sol.SolAssunto, ...(sol.SolInteracoes ?? []).map((i) => i.IntTexto)];
+    const sol = s as { SolAssunto: string; SolInteracoes?: { CmtText: string }[][] };
+    return [sol.SolAssunto, ...(sol.SolInteracoes ?? []).flat().map((i) => i.CmtText)];
   });
 
   it('as fixtures de fato contêm todos os segredos plantados (controle do harness)', () => {
@@ -264,7 +266,7 @@ describe('varredura de segredos da função isolada (AC 4)', () => {
   });
 
   it('preserva o texto ao redor do segredo nas fixtures (SEC-001, SEC-002)', () => {
-    const titulo9113 = brutos.map((s) => (s as { SolID: number; SolAssunto: string })).find((s) => s.SolID === 9113);
+    const titulo9113 = brutos.map((s) => (s as { SolID: string; SolAssunto: string })).find((s) => s.SolID === '9113');
     expect(mask(titulo9113?.SolAssunto ?? '')).toBe(`Guia do Simples Nacional (senha do portal: ${R})`);
     const saida = textosBrutos.map((t) => mask(t)).join('\n');
     expect(saida).toContain(`(CPF do sócio ${R}). Senha da Receita: ${R}.`);

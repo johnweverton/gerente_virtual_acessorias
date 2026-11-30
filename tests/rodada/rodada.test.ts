@@ -171,7 +171,7 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
     expect(comentada).toBeDefined();
     expect(concluida).toBeDefined();
     for (const r of requests) {
-      if (String(r.SolID) === comentada) (r.SolInteracoes as unknown[]).push({ IntID: 999, IntAutorID: 204, IntTexto: 'Enviei a guia hoje.', IntData: '28/11/2026 10:30' });
+      if (String(r.SolID) === comentada) r.SolInteracoes = [r.SolInteracoes, [{ CmtUsuario: 'Diego Rocha', CmtDH: '28/11/2026 10:30', CmtText: 'Enviei a guia hoje.' }]];
       if (String(r.SolID) === concluida) r.SolStatus = 'Concluída';
     }
     writeFileSync(join(recoleta, 'requests.json'), JSON.stringify(requests));

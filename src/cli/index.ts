@@ -64,7 +64,8 @@ Uso:
                           [--regras <arquivo>] [--formato texto|json]
   gerente-virtual zappy conexoes
   gerente-virtual zappy templates --conexao <id>
-  gerente-virtual coletar --saida <pasta> [--data YYYY-MM-DD] [--completo] [--formato texto|json]
+  gerente-virtual coletar --saida <pasta> [--data YYYY-MM-DD] [--completo] [--sem-passos]
+                          [--formato texto|json]
   gerente-virtual respostas --dados <pasta> [--data YYYY-MM-DD] [--formato texto|json]
   gerente-virtual cobrar --fotos <pasta> --dados <pasta> [--classificador heuristica|llm] [--data YYYY-MM-DD]
   gerente-virtual fila listar|ver <id>|aprovar <id...>|aprovar --todas|editar <id> --texto <arquivo>|descartar <id> --dados <pasta>
@@ -90,6 +91,9 @@ Comando coletar:
   Coleta usuários, departamentos, empresas, solicitações, processos e entregas na Acessórias
   (ACESSORIAS_BASE_URL e ACESSORIAS_API_TOKEN) e grava a foto do dia, já mascarada, em
   <pasta>/<data>/ no formato das fixtures: "preview --fixtures <pasta>/<data>" roda sobre ela.
+  Busca o detalhe das solicitações abertas (comentários) e dos processos em andamento
+  atrasados (passo atual); --sem-passos pula o detalhe dos processos. Com muitos processos
+  a coleta leva alguns minutos (limite de 90 requisições por minuto).
   Empresas são coletadas de forma incremental (cursor em <pasta>/cursor.json); --completo
   ignora o cursor. A execução fica em <pasta>/<data>/execucao.json. Sai com 4 se a coleta
   for parcial ou falhar.
@@ -106,7 +110,8 @@ Comando preview:
 
 Parâmetros:
   --fixtures <pasta>   Pasta com users.json, requests.json e processes.json (obrigatórios),
-                       companies.json, departments.json e estado.json (opcionais).
+                       companies.json, departments.json, estado.json e cadastro-time.json
+                       (opcionais).
                        deliveries.json, se existir, é ignorado.
   --data YYYY-MM-DD    Data de referência (fuso America/Sao_Paulo). Obrigatório.
   --dados <pasta>      Pasta de dados do agente (ex.: .dados): o estado de cobranças vem dela,
@@ -157,6 +162,7 @@ interface ArgsColetaCli {
   /** `null` = hoje no fuso America/Sao_Paulo. */
   data: string | null;
   completo: boolean;
+  semPassos: boolean;
   formato: 'texto' | 'json';
 }
 
@@ -225,6 +231,7 @@ function interpretar(argv: readonly string[]): Interpretado {
         conexao: { type: 'string' },
         saida: { type: 'string' },
         completo: { type: 'boolean' },
+        'sem-passos': { type: 'boolean' },
         dados: { type: 'string' },
         classificador: { type: 'string' },
         help: { type: 'boolean', short: 'h' },
@@ -239,7 +246,7 @@ function interpretar(argv: readonly string[]): Interpretado {
   if (comando === 'zappy') return interpretarZappy(extras, valores.conexao);
   if (comando === 'respostas') {
     if (extras.length > 0) throw new ArgumentoError(`Argumentos inesperados: ${extras.join(' ')}.`);
-    const proibidas = (['fixtures', 'regras', 'saida', 'completo', 'conexao', 'classificador'] as const).filter((k) => valores[k] !== undefined);
+    const proibidas = (['fixtures', 'regras', 'saida', 'completo', 'sem-passos', 'conexao', 'classificador'] as const).filter((k) => valores[k] !== undefined);
     if (proibidas.length > 0) throw new ArgumentoError(`"respostas" não aceita: ${proibidas.map((k) => `--${k}`).join(', ')}.`);
     if (valores.dados === undefined || valores.dados.trim() === '') throw new ArgumentoError('--dados é obrigatório.');
     return {
@@ -269,12 +276,13 @@ function interpretar(argv: readonly string[]): Interpretado {
         saida: valores.saida,
         data: valores.data === undefined ? null : dataValida(valores.data),
         completo: valores.completo === true,
+        semPassos: valores['sem-passos'] === true,
         formato: formatoDe(valores.formato),
       },
     };
   }
-  if (valores.saida !== undefined || valores.completo !== undefined) {
-    throw new ArgumentoError('--saida e --completo só valem para "coletar".');
+  if (valores.saida !== undefined || valores.completo !== undefined || valores['sem-passos'] !== undefined) {
+    throw new ArgumentoError('--saida, --completo e --sem-passos só valem para "coletar".');
   }
   if (valores.fixtures === undefined || valores.fixtures.trim() === '') throw new ArgumentoError('--fixtures é obrigatório.');
   if (valores.data === undefined) throw new ArgumentoError('--data é obrigatório (YYYY-MM-DD).');
@@ -380,8 +388,16 @@ async function executarComando(
   }
   if (r.comando === 'coletar') {
     const { executarColeta } = await import('./coletar.js');
+    const { status_encerrados: encerrados } = await carregarRegras(REGRAS_PADRAO);
     const { texto, resultado } = await executarColeta(
-      { pasta: resolve(cwd, r.args.saida), data: r.args.data ?? hojeSaoPaulo(agora()), completo: r.args.completo, formato: r.args.formato },
+      {
+        pasta: resolve(cwd, r.args.saida),
+        data: r.args.data ?? hojeSaoPaulo(agora()),
+        completo: r.args.completo,
+        semPassos: r.args.semPassos,
+        encerrados,
+        formato: r.args.formato,
+      },
       { env: io.env ?? process.env, fetch: fetchCli, agora, runId, mask },
     );
     return { texto, codigo: resultado.status === 'ok' ? SAIDA.ok : SAIDA.integracao };

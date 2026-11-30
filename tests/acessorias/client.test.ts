@@ -235,8 +235,8 @@ describe('AcessoriasClient: paginação por Pagina', () => {
 
 describe('AcessoriasClient: recursos', () => {
   it.each([
-    ['users', '/users'],
-    ['departments', '/departments'],
+    ['users', '/users/ListAll'],
+    ['departments', '/departments/ListAll'],
     ['companies', '/companies/ListAll'],
     ['requests', '/requests/ListAll'],
     ['processes', '/processes/ListAll'],
@@ -289,5 +289,37 @@ describe('AcessoriasClient: recursos', () => {
     await expect(client.deliveries({ dtLastDH: '2026-11-29' })).rejects.toBeInstanceOf(AcessoriasQueryError);
     await expect(client.deliveries({ dtLastDH: '2026-11-27' })).resolves.toEqual([]);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('AcessoriasClient: página de entregas com uma só empresa (Story 2.7)', () => {
+  it('objeto com Entregas conta como página de um registro e a paginação segue', async () => {
+    const uma = { ID: '2', Entregas: [{ Nome: 'b' }] };
+    const { client, calls } = criar([{ body: [{ ID: '1', Entregas: [] }] }, { body: uma }, { status: 204, raw: '' }]);
+    await expect(client.deliveries({ dtLastDH: '2026-11-28' })).resolves.toEqual([{ ID: '1', Entregas: [] }, uma]);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('outro objeto em deliveries, ou objeto nas demais listas, continua sendo erro', async () => {
+    await expect(criar([{ body: { qualquer: 1 } }]).client.deliveries({ dtLastDH: '2026-11-28' })).rejects.toThrow('esperava lista');
+    await expect(criar([{ body: { Entregas: [] } }]).client.users()).rejects.toThrow('esperava lista');
+  });
+});
+
+describe('AcessoriasClient: detalhe (Story 2.7)', () => {
+  it.each([
+    ['requestDetail', '/requests/9%2F1'],
+    ['processDetail', '/processes/9%2F1'],
+  ] as const)('%s consulta o item e devolve o registro da lista de um', async (metodo, caminho) => {
+    const { client, calls } = criar([{ body: [{ id: 1 }] }, { body: { id: 2 } }]);
+    await expect(client[metodo]('9/1')).resolves.toEqual({ id: 1 });
+    await expect(client[metodo]('9/1')).resolves.toEqual({ id: 2 });
+    expect(new URL(calls[0]?.url ?? '').pathname).toBe(`/api${caminho}`);
+    expect(new URL(calls[0]?.url ?? '').search).toBe('');
+  });
+
+  it.each([[{ body: [] }], [{ raw: '' }], [{ body: ['x'] }]])('resposta sem registro é erro (%j)', async (resposta) => {
+    const { client } = criar([resposta]);
+    await expect(client.requestDetail('1')).rejects.toThrow('Detalhe vazio ou inesperado');
   });
 });

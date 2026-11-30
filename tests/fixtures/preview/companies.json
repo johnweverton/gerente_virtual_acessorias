@@ -1,10 +1,10 @@
 [
-  { "EmpID": 501, "EmpCNPJ": "12.345.678/0001-90", "EmpNome": "Padaria Pão Dourado Ltda", "EmpRegime": "Simples Nacional", "EmpAtiva": "S", "contacts": [ { "ConNome": "Marta (sócia)", "ConWhatsApp": "5511911110501" } ] },
-  { "EmpID": 502, "EmpCNPJ": "23.456.789/0001-01", "EmpNome": "Oficina Roda Boa ME", "EmpRegime": "Simples Nacional", "EmpAtiva": "S" },
-  { "EmpID": 503, "EmpCNPJ": "34.567.890/0001-12", "EmpNome": "Clínica Sorriso Feliz Ltda", "EmpRegime": "Lucro Presumido", "EmpAtiva": "S" },
-  { "EmpID": 504, "EmpCNPJ": "45.678.901/0001-23", "EmpNome": "Mercadinho Bom Preço Eireli", "EmpRegime": "Simples Nacional", "EmpAtiva": "S", "contacts": [ { "ConNome": "Seu Joaquim", "ConWhatsApp": "5511911110504" } ] },
-  { "EmpID": 505, "EmpCNPJ": "56.789.012/0001-34", "EmpNome": "Transportes Estrada Livre Ltda", "EmpRegime": "Lucro Real", "EmpAtiva": "S" },
-  { "EmpID": 506, "EmpCNPJ": "67.890.123/0001-45", "EmpNome": "Ateliê Linha Fina ME", "EmpRegime": "MEI", "EmpAtiva": "S" },
-  { "EmpID": 507, "EmpCNPJ": "78.901.234/0001-56", "EmpNome": "Construtora Alicerce Forte Ltda", "EmpRegime": "Lucro Presumido", "EmpAtiva": "S" },
-  { "EmpID": 508, "EmpCNPJ": "89.012.345/0001-67", "EmpNome": "Pet Shop Amigo Fiel ME", "EmpRegime": "Simples Nacional", "EmpAtiva": "S" }
+  {"ID":"501","Identificador":"12.345.678/0001-90","Razao":"Padaria Pão Dourado Ltda","Fantasia":"Padaria Pão Dourado Ltda","Status":"Ativa","Regime":"Simples Nacional","ContatosNaEmpresa":[{"Nome":"Marta (sócia)","Celular":"5511911110501"}]},
+  {"ID":"502","Identificador":"23.456.789/0001-01","Razao":"Oficina Roda Boa ME","Fantasia":"Oficina Roda Boa ME","Status":"Ativa","Regime":"Simples Nacional","ContatosNaEmpresa":[]},
+  {"ID":"503","Identificador":"34.567.890/0001-12","Razao":"Clínica Sorriso Feliz Ltda","Fantasia":"Clínica Sorriso Feliz Ltda","Status":"Ativa","Regime":"Lucro Presumido","ContatosNaEmpresa":[]},
+  {"ID":"504","Identificador":"45.678.901/0001-23","Razao":"Mercadinho Bom Preço Eireli","Fantasia":"Mercadinho Bom Preço Eireli","Status":"Ativa","Regime":"Simples Nacional","ContatosNaEmpresa":[{"Nome":"Seu Joaquim","Celular":"5511911110504"}]},
+  {"ID":"505","Identificador":"56.789.012/0001-34","Razao":"Transportes Estrada Livre Ltda","Fantasia":"Transportes Estrada Livre Ltda","Status":"Ativa","Regime":"Lucro Real","ContatosNaEmpresa":[]},
+  {"ID":"506","Identificador":"67.890.123/0001-45","Razao":"Ateliê Linha Fina ME","Fantasia":"Ateliê Linha Fina ME","Status":"Ativa","Regime":"MEI","ContatosNaEmpresa":[]},
+  {"ID":"507","Identificador":"78.901.234/0001-56","Razao":"Construtora Alicerce Forte Ltda","Fantasia":"Construtora Alicerce Forte Ltda","Status":"Ativa","Regime":"Lucro Presumido","ContatosNaEmpresa":[]},
+  {"ID":"508","Identificador":"89.012.345/0001-67","Razao":"Pet Shop Amigo Fiel ME","Fantasia":"Pet Shop Amigo Fiel ME","Status":"Ativa","Regime":"Simples Nacional","ContatosNaEmpresa":[]}
 ]

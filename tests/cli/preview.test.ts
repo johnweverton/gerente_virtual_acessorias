@@ -124,7 +124,7 @@ describe('preview em texto (AC 1, 2, 7)', () => {
   });
 
   it('item cobrável sem destinatário no cadastro aparece em seção própria', async () => {
-    const requests = JSON.stringify([{ SolID: 1, EmpID: 501, SolAssunto: 'Sem dono', SolDtPrazo: '2026-11-20', SolStatus: 'Aberta' }]);
+    const requests = JSON.stringify([{ SolID: '1', EmpID: '501', SolAssunto: 'Sem dono', SolDTPrazo: '20/11/2026', SolStatus: 'Aberta' }]);
     const dir = copiaFixtures({ 'requests.json': requests, 'processes.json': '[]', 'estado.json': null });
     const r = await rodar(['preview', '--fixtures', dir, '--data', DATA]);
     expect(r.stdout).toContain('== Sem destinatário no cadastro (1) ==\n- [parada] Padaria Pão Dourado Ltda — Sem dono (solicitação 1)');
@@ -384,5 +384,22 @@ describe('utilitários do CLI', () => {
     expect(ehPontoDeEntrada(new URL(`file:///${arquivo.replaceAll('\\', '/')}`).href, arquivo)).toBe(true);
     expect(ehPontoDeEntrada('file:///x', undefined)).toBe(false);
     expect(ehPontoDeEntrada('file:///x', join(tmpdir(), 'gv-nao-existe-entrada'))).toBe(false);
+  });
+});
+
+describe('cadastro-time.json na pasta de fixtures (Story 2.7 AC 9)', () => {
+  it('sem o cadastro não há líder: o item sem retorno fica sem destinatário', async () => {
+    const dir = copiaFixtures({ 'cadastro-time.json': null });
+    const r = await rodar(['preview', '--fixtures', dir, '--data', DATA, '--formato', 'json']);
+    expect(r.codigo).toBe(SAIDA.ok);
+    const json = JSON.parse(r.stdout) as { decisoes: { item_id: string; situacao: string; destinatarios: string[] }[] };
+    expect(json.decisoes.find((d) => d.item_id === '9107')).toMatchObject({ situacao: 'sem_retorno', destinatarios: [] });
+  });
+
+  it('cadastro inválido → código 1', async () => {
+    const dir = copiaFixtures({ 'cadastro-time.json': '{}' });
+    const r = await rodar(['preview', '--fixtures', dir, '--data', DATA]);
+    expect(r.codigo).toBe(SAIDA.fixtures);
+    expect(r.stderr).toContain('cadastro-time.json');
   });
 });

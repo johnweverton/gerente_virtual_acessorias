@@ -12,8 +12,20 @@
  */
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { AcessoriasHttpError, mapEmpresa, somarDias, type DeliveriesOptions, type ListOptions, type RawRecord } from '#src/acessorias/index.js';
+import {
+  AcessoriasHttpError,
+  anexarDetalhe,
+  idBruto,
+  mapEmpresa,
+  resumoBruto,
+  somarDias,
+  type DeliveriesOptions,
+  type ListOptions,
+  type RawRecord,
+  type RecursoComDetalhe,
+} from '#src/acessorias/index.js';
 import { mask as maskPadrao, mensagemDeErroMascarada, type Mask } from '#src/privacy/index.js';
+import { isEncerrado } from '#src/rules/index.js';
 
 /** Subconjunto do `AcessoriasClient` usado pelo coletor (injetável nos testes). */
 export interface FonteAcessorias {
@@ -23,6 +35,8 @@ export interface FonteAcessorias {
   requests(options?: ListOptions): Promise<RawRecord[]>;
   processes(options?: ListOptions): Promise<RawRecord[]>;
   deliveries(options: DeliveriesOptions): Promise<RawRecord[]>;
+  requestDetail(id: string): Promise<RawRecord>;
+  processDetail(id: string): Promise<RawRecord>;
 }
 
 export const RECURSOS = ['users', 'departments', 'companies', 'requests', 'processes', 'deliveries'] as const;
@@ -38,12 +52,18 @@ export interface OpcoesColeta {
   agora: () => Date;
   /** Força coleta completa, ignorando o cursor. */
   completo?: boolean;
+  /** Status que encerram um item (das regras): solicitação encerrada não tem o detalhe buscado. */
+  encerrados: { solicitacao: readonly string[] };
+  /** Não busca o detalhe dos processos (coleta mais rápida, sem o passo atual). */
+  semPassos?: boolean;
   mask?: Mask;
 }
 
 export interface ResultadoRecurso {
   modo: 'completo' | 'incremental';
   registros: number;
+  /** Quantos itens tiveram o detalhe buscado. */
+  detalhes?: number;
   /** Só quando falhou. Já mascarado. */
   erro?: string;
 }
@@ -158,6 +178,48 @@ function ehFalhaDeAutenticacao(erro: unknown): boolean {
   return erro instanceof AcessoriasHttpError && (erro.status === 401 || erro.status === 403);
 }
 
+/** Máximo de leituras de uma listagem que repete registros entre páginas. */
+export const MAX_PASSADAS = 5;
+
+/**
+ * A listagem da Acessórias repete linhas entre páginas, o que indica que outras ficam de fora.
+ * Quando uma passada traz repetidos, relê e une por ID até uma passada não trazer ID novo.
+ */
+export async function listarSemRepetir(
+  recurso: RecursoComDetalhe,
+  listar: () => Promise<RawRecord[]>,
+  avisos: string[],
+): Promise<RawRecord[]> {
+  const porId = new Map<string, RawRecord>();
+  const semId: RawRecord[] = [];
+  for (let passada = 1; passada <= MAX_PASSADAS; passada++) {
+    const lidos = await listar();
+    const antes = porId.size;
+    let repetidos = 0;
+    const nestaPassada = new Set<string>();
+    for (const r of lidos) {
+      const id = idBruto(recurso, r);
+      if (id === null) {
+        if (passada === 1) semId.push(r);
+        continue;
+      }
+      if (nestaPassada.has(id)) repetidos++;
+      nestaPassada.add(id);
+      porId.set(id, r);
+    }
+    const novos = porId.size - antes;
+    if (passada === 1 && repetidos === 0) break;
+    if (passada > 1 && novos === 0) {
+      avisos.push(`${recurso}: a paginação repetiu registros; após ${passada} leituras há ${porId.size} itens únicos.`);
+      break;
+    }
+    if (passada === MAX_PASSADAS) {
+      avisos.push(`${recurso}: a paginação repetiu registros e ainda surgiam itens na leitura ${passada}; a lista pode estar incompleta (${porId.size} itens).`);
+    }
+  }
+  return [...porId.values(), ...semId];
+}
+
 export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
   const mask = opcoes.mask ?? maskPadrao;
   if (!DATA.test(opcoes.data)) throw new RangeError(`Data inválida: ${opcoes.data} (use YYYY-MM-DD).`);
@@ -183,6 +245,7 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
     if (abortar) break;
     const incremental = recurso === 'companies' && anterior !== null && cursor.recursos.companies !== undefined;
     const modo: ResultadoRecurso['modo'] = incremental ? 'incremental' : 'completo';
+    let detalhes = 0;
     try {
       let registros: unknown[];
       switch (recurso) {
@@ -194,9 +257,11 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
           break;
         case 'companies': {
           const desde = cursor.recursos.companies;
-          const novas = await opcoes.fonte.companies(
-            incremental && desde !== undefined ? { query: { DtLastDH: desde } } : {},
-          );
+          // Sem estes parâmetros a API omite contatos, departamentos e regime.
+          const extras = { contacts: '', departments: '', registrationData: '' };
+          const novas = await opcoes.fonte.companies({
+            query: incremental && desde !== undefined ? { ...extras, DtLastDH: desde } : extras,
+          });
           if (incremental) {
             const json = await lerJsonOpcional(join(anterior, 'companies.json'));
             registros = mesclarEmpresas(Array.isArray(json) ? json : [], novas);
@@ -205,21 +270,62 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
           }
           break;
         }
-        case 'requests':
-          registros = await opcoes.fonte.requests();
+        case 'requests': {
+          const lista = await listarSemRepetir('requests', () => opcoes.fonte.requests(), avisos);
+          // Os comentários só vêm no detalhe. Sem eles o motor cobraria errado: uma falha derruba o recurso.
+          const completos: RawRecord[] = [];
+          for (const r of lista) {
+            const id = idBruto('requests', r);
+            if (id === null || isEncerrado(resumoBruto('requests', r).status, opcoes.encerrados.solicitacao)) {
+              completos.push(r);
+              continue;
+            }
+            completos.push(anexarDetalhe('requests', r, await opcoes.fonte.requestDetail(id)));
+            detalhes++;
+          }
+          registros = completos;
           break;
-        case 'processes':
-          registros = await opcoes.fonte.processes();
+        }
+        case 'processes': {
+          const lista = await listarSemRepetir('processes', () => opcoes.fonte.processes(), avisos);
+          if (opcoes.semPassos === true) {
+            registros = lista;
+            break;
+          }
+          // O passo atual é complemento do título: a falha de um detalhe não derruba o recurso.
+          const completos: RawRecord[] = [];
+          let semPasso = 0;
+          for (const r of lista) {
+            const id = idBruto('processes', r);
+            const { status, prazo } = resumoBruto('processes', r);
+            const atrasado = isEncerrado(status, ['Em andamento']) && prazo !== null && prazo < opcoes.data;
+            if (id === null || !atrasado) {
+              completos.push(r);
+              continue;
+            }
+            try {
+              completos.push(anexarDetalhe('processes', r, await opcoes.fonte.processDetail(id)));
+              detalhes++;
+            } catch (erro) {
+              if (ehFalhaDeAutenticacao(erro)) throw erro;
+              completos.push(r);
+              semPasso++;
+            }
+          }
+          if (semPasso > 0) avisos.push(`processes: ${semPasso} processo(s) ficaram sem o passo atual (falha no detalhe).`);
+          registros = completos;
           break;
+        }
         case 'deliveries':
           registros = await opcoes.fonte.deliveries({
             dtLastDH: ontem,
-            query: { DtInitial: somarDias(opcoes.data, -31), DtFinal: somarDias(opcoes.data, 31) },
+            // `config` traz o ID e o responsável de cada entrega.
+            query: { DtInitial: somarDias(opcoes.data, -31), DtFinal: somarDias(opcoes.data, 31), config: '' },
           });
           break;
       }
       await gravarJsonAtomico(join(saida, `${recurso}.json`), mascararProfundo(registros, mask));
-      recursos[recurso] = { modo, registros: registros.length };
+      recursos[recurso] = { modo, registros: registros.length, ...(detalhes > 0 ? { detalhes } : {}) };
       cursor.recursos[recurso] = opcoes.data;
     } catch (erro) {
       recursos[recurso] = { modo, registros: 0, erro: mensagemDeErroMascarada(erro, mask) };
@@ -258,7 +364,9 @@ export function renderColeta(r: ResultadoColeta): string {
     ...RECURSOS.map((rec) => {
       const x = r.recursos[rec];
       if (x === undefined) return `  ${rec}: não coletado`;
-      return x.erro === undefined ? `  ${rec}: ${x.registros} registro(s) (${x.modo})` : `  ${rec}: FALHOU — ${x.erro}`;
+      if (x.erro !== undefined) return `  ${rec}: FALHOU — ${x.erro}`;
+      const detalhes = x.detalhes === undefined ? '' : `, ${x.detalhes} detalhe(s)`;
+      return `  ${rec}: ${x.registros} registro(s) (${x.modo}${detalhes})`;
     }),
   ];
   if (r.avisos.length > 0) linhas.push('', 'Avisos:', ...r.avisos.map((a) => `  - ${a}`));

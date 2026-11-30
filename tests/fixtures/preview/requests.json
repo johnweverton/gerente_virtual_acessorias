@@ -1,86 +1,255 @@
 [
   {
-    "SolID": 9101, "EmpID": 501, "SolAssunto": "Envio do extrato bancário de outubro", "SolRespID": 201,
-    "SolDtPrazo": "20/11/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-21 09:15:00",
+    "SolID": "9101",
+    "EmpID": "501",
+    "SolAssunto": "Envio do extrato bancário de outubro",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "20/11/2026",
+    "SolDHUAt": "21/11/2026 09:15",
+    "SolOfficeRespID": [
+      "201"
+    ],
     "SolInteracoes": [
-      { "IntID": 1, "IntAutorID": 201, "IntTexto": "Pedi o extrato por e-mail para a Dona Marta.", "IntData": "18/11/2026 10:00" },
-      { "IntID": 2, "IntAutorID": 201, "IntTexto": "Cliente passou login: padaria.dourado senha: Pao#2026! do internet banking para baixarmos o extrato.", "IntData": "2026-11-21 09:15:00" }
+      [
+        {
+          "CmtUsuario": "Ana Souza",
+          "CmtDH": "18/11/2026 10:00",
+          "CmtTipo": "Público",
+          "CmtText": "Pedi o extrato por e-mail para a Dona Marta.",
+          "CmtAnx": []
+        },
+        {
+          "CmtUsuario": "Ana Souza",
+          "CmtDH": "21/11/2026 09:15",
+          "CmtTipo": "Público",
+          "CmtText": "Cliente passou login: padaria.dourado senha: Pao#2026! do internet banking para baixarmos o extrato.",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9102, "EmpID": 502, "SolAssunto": "Apuração do ICMS de outubro", "SolRespID": 201,
-    "SolDtPrazo": "2026-11-25", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-27 16:40:00",
+    "SolID": "9102",
+    "EmpID": "502",
+    "SolAssunto": "Apuração do ICMS de outubro",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "2026-11-25",
+    "SolDHUAt": "27/11/2026 16:40",
+    "SolOfficeRespID": [
+      "201"
+    ],
     "SolInteracoes": [
-      { "IntID": 3, "IntAutorID": 201, "IntTexto": "Conferindo as notas de entrada; termino amanhã.", "IntData": "27/11/2026 16:40" }
+      [
+        {
+          "CmtUsuario": "Ana Souza",
+          "CmtDH": "27/11/2026 16:40",
+          "CmtTipo": "Público",
+          "CmtText": "Conferindo as notas de entrada; termino amanhã.",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9103, "EmpID": 503, "SolAssunto": "Conciliação contábil de outubro", "SolRespID": 202,
-    "SolDtPrazo": "18/11/2026", "SolStatus": "Em andamento", "SolDtAtualizacao": "2026-11-20 11:00:00",
+    "SolID": "9103",
+    "EmpID": "503",
+    "SolAssunto": "Conciliação contábil de outubro",
+    "SolStatus": "Em andamento",
+    "SolDTPrazo": "18/11/2026",
+    "SolDHUAt": "20/11/2026 11:00",
+    "SolOfficeRespID": [
+      "202"
+    ],
     "SolInteracoes": [
-      { "IntID": 4, "IntAutorID": 202, "IntTexto": "Aguardando Diego Rocha fechar o balancete para conciliar.", "IntData": "2026-11-20 11:00:00" }
+      [
+        {
+          "CmtUsuario": "Bruno Lima",
+          "CmtDH": "20/11/2026 11:00",
+          "CmtTipo": "Público",
+          "CmtText": "Aguardando Diego Rocha fechar o balancete para conciliar.",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9104, "EmpID": 504, "SolAssunto": "Admissão de funcionário", "SolRespID": 203,
-    "SolDtPrazo": "24/11/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-24 14:00:00",
+    "SolID": "9104",
+    "EmpID": "504",
+    "SolAssunto": "Admissão de funcionário",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "24/11/2026",
+    "SolDHUAt": "24/11/2026 14:00",
+    "SolOfficeRespID": [
+      "203"
+    ],
     "SolInteracoes": [
-      { "IntID": 5, "IntAutorID": 203, "IntTexto": "Aguardando documentos do cliente: RG e CPF 111.444.777-35 do novo funcionário.", "IntData": "24/11/2026 14:00" }
+      [
+        {
+          "CmtUsuario": "Carla Mendes",
+          "CmtDH": "24/11/2026 14:00",
+          "CmtTipo": "Público",
+          "CmtText": "Aguardando documentos do cliente: RG e CPF 111.444.777-35 do novo funcionário.",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9105, "EmpID": 505, "SolAssunto": "Parcelamento de débitos federais", "SolRespID": 202,
-    "SolDtPrazo": "2026-11-10", "SolStatus": "Em andamento", "SolDtAtualizacao": "2026-11-12 08:30:00",
+    "SolID": "9105",
+    "EmpID": "505",
+    "SolAssunto": "Parcelamento de débitos federais",
+    "SolStatus": "Em andamento",
+    "SolDTPrazo": "2026-11-10",
+    "SolDHUAt": "12/11/2026 08:30",
+    "SolOfficeRespID": [
+      "202"
+    ],
     "SolInteracoes": [
-      { "IntID": 6, "IntAutorID": 202, "IntTexto": "Pedido protocolado na Receita Federal, protocolo 2026.11.000123; previsão de análise em 05/12/2026.", "IntData": "2026-11-12 08:30:00" }
+      [
+        {
+          "CmtUsuario": "Bruno Lima",
+          "CmtDH": "12/11/2026 08:30",
+          "CmtTipo": "Público",
+          "CmtText": "Pedido protocolado na Receita Federal, protocolo 2026.11.000123; previsão de análise em 05/12/2026.",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9106, "EmpID": 506, "SolAssunto": "Regularização cadastral do CNPJ", "SolRespID": 201,
-    "SolDtPrazo": "10/10/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-10-15 17:20:00",
+    "SolID": "9106",
+    "EmpID": "506",
+    "SolAssunto": "Regularização cadastral do CNPJ",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "10/10/2026",
+    "SolDHUAt": "15/10/2026 17:20",
+    "SolOfficeRespID": [
+      "201"
+    ],
     "SolInteracoes": [
-      { "IntID": 7, "IntAutorID": 201, "IntTexto": "Acesso ao portal configurado com Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.ZmljdGljaW8.c2VncmVkbw-fake no script.", "IntData": "15/10/2026 17:20" }
+      [
+        {
+          "CmtUsuario": "Ana Souza",
+          "CmtDH": "15/10/2026 17:20",
+          "CmtTipo": "Público",
+          "CmtText": "Acesso ao portal configurado com Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.ZmljdGljaW8.c2VncmVkbw-fake no script.",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9107, "EmpID": 507, "SolAssunto": "DCTFWeb de outubro", "SolRespID": 204,
-    "SolDtPrazo": "2026-11-15", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-16 10:05:00",
+    "SolID": "9107",
+    "EmpID": "507",
+    "SolAssunto": "DCTFWeb de outubro",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "2026-11-15",
+    "SolDHUAt": "16/11/2026 10:05",
+    "SolOfficeRespID": [
+      "204"
+    ],
     "SolInteracoes": [
-      { "IntID": 8, "IntAutorID": 204, "IntTexto": "Chave do sistema de folha para integrar: gvk9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c", "IntData": "2026-11-16 10:05:00" }
+      [
+        {
+          "CmtUsuario": "Diego Rocha",
+          "CmtDH": "16/11/2026 10:05",
+          "CmtTipo": "Público",
+          "CmtText": "Chave do sistema de folha para integrar: gvk9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9108, "EmpID": 508, "SolAssunto": "Rescisão contratual de colaborador", "SolRespID": 203,
-    "SolDtPrazo": "26/11/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-20 09:00:00",
+    "SolID": "9108",
+    "EmpID": "508",
+    "SolAssunto": "Rescisão contratual de colaborador",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "26/11/2026",
+    "SolDHUAt": "20/11/2026 09:00",
+    "SolOfficeRespID": [
+      "203"
+    ],
     "SolInteracoes": [
-      { "IntID": 9, "IntAutorID": 203, "IntTexto": "Cálculo enviado; o cliente questionou o valor de R$ 3.250,00.", "IntData": "20/11/2026 09:00" }
+      [
+        {
+          "CmtUsuario": "Carla Mendes",
+          "CmtDH": "20/11/2026 09:00",
+          "CmtTipo": "Público",
+          "CmtText": "Cálculo enviado; o cliente questionou o valor de R$ 3.250,00.",
+          "CmtAnx": []
+        }
+      ]
     ]
   },
   {
-    "SolID": 9109, "EmpID": 502, "SolAssunto": "Envio do SPED Fiscal", "SolRespID": 201,
-    "SolDtPrazo": "", "SolStatus": "Concluída", "SolDtAtualizacao": "2026-11-05 15:00:00",
+    "SolID": "9109",
+    "EmpID": "502",
+    "SolAssunto": "Envio do SPED Fiscal",
+    "SolStatus": "Concluída",
+    "SolDTPrazo": "",
+    "SolDHUAt": "05/11/2026 15:00",
+    "SolOfficeRespID": [
+      "201"
+    ],
     "SolInteracoes": []
   },
   {
-    "SolID": 9110, "EmpID": 503, "SolAssunto": "Abertura de filial", "SolRespID": 202,
-    "SolDtPrazo": "05/12/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-26 10:00:00",
+    "SolID": "9110",
+    "EmpID": "503",
+    "SolAssunto": "Abertura de filial",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "05/12/2026",
+    "SolDHUAt": "26/11/2026 10:00",
+    "SolOfficeRespID": [
+      "202"
+    ],
     "SolInteracoes": []
   },
   {
-    "SolID": 9111, "EmpID": 501, "SolAssunto": "Entrega da declaração anual", "SolRespID": 201,
-    "SolDtPrazo": "2026-11-28", "SolStatus": "Aberta", "SolDtAtualizacao": null,
+    "SolID": "9111",
+    "EmpID": "501",
+    "SolAssunto": "Entrega da declaração anual",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "2026-11-28",
+    "SolDHUAt": "",
+    "SolOfficeRespID": [
+      "201"
+    ],
     "SolInteracoes": []
   },
   {
-    "SolID": 9112, "EmpID": 505, "SolAssunto": "Declaração de faturamento", "SolRespID": 201,
-    "SolDtPrazo": "", "SolStatus": "Aberta", "SolDtAtualizacao": null,
+    "SolID": "9112",
+    "EmpID": "505",
+    "SolAssunto": "Declaração de faturamento",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "",
+    "SolDHUAt": "",
+    "SolOfficeRespID": [
+      "201"
+    ],
     "SolInteracoes": []
   },
   {
-    "SolID": 9113, "EmpID": 504, "SolAssunto": "Guia do Simples Nacional (senha do portal: Simples#Fict2026)", "SolRespID": 201,
-    "SolDtPrazo": "21/11/2026", "SolStatus": "Aberta", "SolDtAtualizacao": "2026-11-22 08:00:00",
+    "SolID": "9113",
+    "EmpID": "504",
+    "SolAssunto": "Guia do Simples Nacional (senha do portal: Simples#Fict2026)",
+    "SolStatus": "Aberta",
+    "SolDTPrazo": "21/11/2026",
+    "SolDHUAt": "22/11/2026 08:00",
+    "SolOfficeRespID": [
+      "201"
+    ],
     "SolInteracoes": [
-      { "IntID": 10, "IntAutorID": 201, "IntTexto": "Portal do Simples: password = Fict!cia-2026 (CPF do sócio 12345678909). Senha da Receita: \"Girassol Ventania 88\".","IntData": "2026-11-22 08:00:00" }
+      [
+        {
+          "CmtUsuario": "Ana Souza",
+          "CmtDH": "22/11/2026 08:00",
+          "CmtTipo": "Público",
+          "CmtText": "Portal do Simples: password = Fict!cia-2026 (CPF do sócio 12345678909). Senha da Receita: \"Girassol Ventania 88\".",
+          "CmtAnx": []
+        }
+      ]
     ]
   }
 ]

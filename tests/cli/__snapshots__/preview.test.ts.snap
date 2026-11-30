@@ -54,7 +54,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "publico": "interno",
       "regra_versao_id": "regras.v1",
-      "justificativa": "depende_colega: comentário cita colega 204 (evidências: 4); solicitacao 9103, prazo 2026-11-18 (10 dia(s) de atraso); aplicáveis por precedência: depende_colega > parada; destinatário(s): 204; regras regras.v1 (provisórias)"
+      "justificativa": "depende_colega: comentário cita colega 204 (evidências: 9103-1); solicitacao 9103, prazo 2026-11-18 (10 dia(s) de atraso); aplicáveis por precedência: depende_colega > parada; destinatário(s): 204; regras regras.v1 (provisórias)"
     },
     {
       "id": "run-20261128T110000Z-teste:solicitacao:9104",
@@ -68,7 +68,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "publico": "cliente",
       "regra_versao_id": "regras.v1",
-      "justificativa": "depende_cliente: aguardando cliente (evidências: 5); solicitacao 9104, prazo 2026-11-24 (4 dia(s) de atraso); aplicáveis por precedência: depende_cliente > parada; destinatário(s): 504; regras regras.v1 (provisórias)"
+      "justificativa": "depende_cliente: aguardando cliente (evidências: 9104-1); solicitacao 9104, prazo 2026-11-24 (4 dia(s) de atraso); aplicáveis por precedência: depende_cliente > parada; destinatário(s): 504; regras regras.v1 (provisórias)"
     },
     {
       "id": "run-20261128T110000Z-teste:solicitacao:9105",
@@ -80,7 +80,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       "destinatarios": [],
       "publico": null,
       "regra_versao_id": "regras.v1",
-      "justificativa": "orgao_publico_protocolo: protocolo em órgão público 2026.11.000123 (evidências: 6); solicitacao 9105, prazo 2026-11-10 (18 dia(s) de atraso); aplicáveis por precedência: orgao_publico_protocolo > parada; sem destinatário; regras regras.v1 (provisórias)"
+      "justificativa": "orgao_publico_protocolo: protocolo em órgão público 2026.11.000123 (evidências: 9105-1); solicitacao 9105, prazo 2026-11-10 (18 dia(s) de atraso); aplicáveis por precedência: orgao_publico_protocolo > parada; sem destinatário; regras regras.v1 (provisórias)"
     },
     {
       "id": "run-20261128T110000Z-teste:solicitacao:9106",

@@ -11,14 +11,16 @@
  * | `companies.json`   | não         | nomes das empresas                     |
  * | `departments.json` | não         | líder pelo departamento                |
  * | `estado.json`      | não         | estado por item (Decisão do PO 1)      |
+ * | `cadastro-time.json` | não       | WhatsApp, líder e modo (Story 2.7)     |
  * | `deliveries.json`  | —           | ignorado pelo preview (Decisão do PO 3) |
  */
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { mapColaborador, mapDepartamento, mapEmpresa, mapProcesso } from '#src/acessorias/mapper.js';
+import { contextoUsuarios, mapColaborador, mapDepartamento, mapEmpresa, mapProcesso } from '#src/acessorias/mapper.js';
 import type { Colaborador, Departamento, Empresa, Interacao, Processo, Solicitacao } from '#src/domain/index.js';
 import { mask as maskPadrao, solicitacaoMascarada, type Mask } from '#src/privacy/index.js';
 import { validarEstado, type EstadoMotor } from '#src/rules/index.js';
+import { aplicarCadastro, lerCadastroTime, type EntradaCadastroTime } from '#src/store/cadastro-time.js';
 
 /** Fixture ausente ou inválida (código de saída 1). */
 export class FixtureError extends Error {
@@ -105,7 +107,18 @@ export async function lerFixtures(pasta: string, mask: Mask = maskPadrao): Promi
     lerJson(pasta, 'departments.json', false),
   ]);
 
-  const sols = mapear('requests.json', lista('requests.json', requests), (raw) => solicitacaoMascarada(raw, mask));
+  const usuarios = lista('users.json', users);
+  const contexto = contextoUsuarios(usuarios);
+  const sols = mapear('requests.json', lista('requests.json', requests), (raw) => solicitacaoMascarada(raw, mask, contexto));
+
+  let cadastro: EntradaCadastroTime[] | null;
+  try {
+    cadastro = await lerCadastroTime(pasta);
+  } catch (erro) {
+    const motivo = erro instanceof Error ? erro.message : String(erro);
+    throw new FixtureError(motivo, { cause: erro });
+  }
+  const colaboradores = mapear('users.json', usuarios, mapColaborador);
 
   let estado: EstadoMotor | null = null;
   if (await existe(join(pasta, 'estado.json'))) {
@@ -119,7 +132,7 @@ export async function lerFixtures(pasta: string, mask: Mask = maskPadrao): Promi
   }
 
   return {
-    colaboradores: mapear('users.json', lista('users.json', users), mapColaborador),
+    colaboradores: cadastro === null ? colaboradores : aplicarCadastro(colaboradores, cadastro),
     departamentos: mapear('departments.json', lista('departments.json', departments), mapDepartamento),
     empresas: mapear('companies.json', lista('companies.json', companies), mapEmpresa),
     solicitacoes: sols.map((s) => s.solicitacao),

@@ -78,7 +78,7 @@ Bom dia, Ana! Estes itens precisam da sua atenção hoje:
 
 | Parâmetro | Descrição |
 |---|---|
-| `--fixtures <pasta>` | `users.json`, `requests.json`, `processes.json` (obrigatórios); `companies.json`, `departments.json`, `estado.json` (opcionais); `deliveries.json` é ignorado |
+| `--fixtures <pasta>` | `users.json`, `requests.json`, `processes.json` (obrigatórios); `companies.json`, `departments.json`, `estado.json`, `cadastro-time.json` (opcionais; WhatsApp e líder, que a Acessórias não informa); `deliveries.json` é ignorado |
 | `--data YYYY-MM-DD` | data de referência (obrigatória) |
 | `--regras <arquivo>` | arquivo de regras (padrão `rules/regras.v1.json`) |
 | `--formato texto\|json` | `json` emite a estrutura estável `gerente-virtual.preview.v1` (ver `--help`) |
@@ -110,7 +110,7 @@ O gestor aprova cada mensagem antes do envio. O modo automático só é liberado
 
 | Horário | Comando | O que faz |
 |---|---|---|
-| 05h | `gerente-virtual coletar --saida .dados/coletas` | Foto do dia da Acessórias, já mascarada |
+| 05h | `gerente-virtual coletar --saida .dados/coletas` | Foto do dia da Acessórias, já mascarada. Busca os comentários das solicitações abertas e o passo atual dos processos atrasados; com centenas de processos leva alguns minutos |
 | 07h30 | `gerente-virtual cobrar --fotos .dados/coletas/AAAA-MM-DD --dados .dados [--classificador llm]` | Gera as cobranças como rascunho na fila (nada é enviado) |
 | 07h30–08h | `gerente-virtual fila listar --dados .dados` | Revisão do gestor |
 | | `gerente-virtual fila ver <id> --dados .dados` | Lê uma mensagem inteira |
@@ -120,7 +120,7 @@ O gestor aprova cada mensagem antes do envio. O modo automático só é liberado
 | 08h | `gerente-virtual enviar --dados .dados` | Prévia do envio |
 | 08h | `gerente-virtual enviar --dados .dados --confirmar` | Envia só as aprovadas pelo Zappy. Um envio interrompido fica "pendente de verificação": confira no Zappy e, se não chegou, use `--liberar <id>` |
 | durante o dia | `gerente-virtual respostas --dados .dados` | Lê e interpreta as respostas; discordâncias suspendem a cobrança |
-| 12h30 | `gerente-virtual coletar --saida .dados/coletas-meio-dia` | Recoleta |
+| 12h30 | `gerente-virtual coletar --saida .dados/coletas-meio-dia --sem-passos` | Recoleta rápida, sem o passo atual dos processos |
 | 12h30 | `gerente-virtual conferir --fotos .dados/coletas-meio-dia/AAAA-MM-DD --dados .dados` | Retorno a quem não mexeu e reconhecimento a quem resolveu (vai para a fila) |
 | 13h | `fila aprovar` e `enviar --confirmar` | Envia a conferência aprovada |
 

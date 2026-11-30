@@ -1,5 +1,20 @@
 [
-  { "UsuID": 101, "UsuNome": "Ana Fictícia", "UsuEmail": "ana@exemplo.invalid", "UsuCelular": "5511900000001", "UsuDepID": 10, "UsuLiderID": 103 },
-  { "UsuID": 102, "UsuNome": "Bruno Fictício", "UsuEmail": "bruno@exemplo.invalid", "UsuCelular": "", "UsuDepID": 10, "UsuLiderID": 103 },
-  { "UsuID": 103, "UsuNome": "Carla Líder", "UsuEmail": "carla@exemplo.invalid", "UsuCelular": "5511900000003", "UsuDepID": 10 }
+  {
+    "id": "101",
+    "nome": "Ana Fictícia",
+    "email": "ana@exemplo.invalid",
+    "status": "Ativo"
+  },
+  {
+    "id": "102",
+    "nome": "Bruno Fictício",
+    "email": "bruno@exemplo.invalid",
+    "status": "Inativo"
+  },
+  {
+    "id": "103",
+    "nome": "Carla Líder",
+    "email": "",
+    "status": "Ativo"
+  }
 ]
