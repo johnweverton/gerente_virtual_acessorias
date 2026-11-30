@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import {
   AcessoriasHttpError,
   anexarDetalhe,
+  filtroPorData,
   idBruto,
   mapEmpresa,
   resumoBruto,
@@ -25,7 +26,7 @@ import {
   type RecursoComDetalhe,
 } from '#src/acessorias/index.js';
 import { mask as maskPadrao, mensagemDeErroMascarada, type Mask } from '#src/privacy/index.js';
-import { isEncerrado } from '#src/rules/index.js';
+import { diasEntre, isEncerrado } from '#src/rules/index.js';
 
 /** Subconjunto do `AcessoriasClient` usado pelo coletor (injetável nos testes). */
 export interface FonteAcessorias {
@@ -178,45 +179,64 @@ function ehFalhaDeAutenticacao(erro: unknown): boolean {
   return erro instanceof AcessoriasHttpError && (erro.status === 401 || erro.status === 403);
 }
 
-/** Máximo de leituras de uma listagem que repete registros entre páginas. */
-export const MAX_PASSADAS = 5;
+/** Início da busca por janelas e folga à frente (itens agendados). */
+const PRIMEIRA_DATA = '2000-01-01';
+const DIAS_A_FRENTE = 3660;
+/** Proteção contra consultas sem fim. */
+export const MAX_JANELAS = 300;
 
 /**
- * A listagem da Acessórias repete linhas entre páginas, o que indica que outras ficam de fora.
- * Quando uma passada traz repetidos, relê e une por ID até uma passada não trazer ID novo.
+ * A listagem geral da Acessórias entrega alguns registros repetidos no lugar de outros, sempre
+ * os mesmos: reler não recupera nada (verificado em 2026-11-30). Quando há repetidos, completa a
+ * lista consultando janelas de data, divididas ao meio enquanto repetirem, até os IDs únicos
+ * igualarem as linhas da listagem geral.
  */
 export async function listarSemRepetir(
   recurso: RecursoComDetalhe,
-  listar: () => Promise<RawRecord[]>,
+  listar: (options?: ListOptions) => Promise<RawRecord[]>,
+  data: string,
   avisos: string[],
 ): Promise<RawRecord[]> {
   const porId = new Map<string, RawRecord>();
   const semId: RawRecord[] = [];
-  for (let passada = 1; passada <= MAX_PASSADAS; passada++) {
-    const lidos = await listar();
-    const antes = porId.size;
-    let repetidos = 0;
-    const nestaPassada = new Set<string>();
+  /** Une os registros por ID e diz se a leitura trouxe repetidos. */
+  const unir = (lidos: readonly RawRecord[]): boolean => {
+    const vistos = new Set<string>();
+    let repetiu = false;
     for (const r of lidos) {
       const id = idBruto(recurso, r);
-      if (id === null) {
-        if (passada === 1) semId.push(r);
-        continue;
-      }
-      if (nestaPassada.has(id)) repetidos++;
-      nestaPassada.add(id);
+      if (id === null) continue;
+      repetiu ||= vistos.has(id);
+      vistos.add(id);
       porId.set(id, r);
     }
-    const novos = porId.size - antes;
-    if (passada === 1 && repetidos === 0) break;
-    if (passada > 1 && novos === 0) {
-      avisos.push(`${recurso}: a paginação repetiu registros; após ${passada} leituras há ${porId.size} itens únicos.`);
-      break;
-    }
-    if (passada === MAX_PASSADAS) {
-      avisos.push(`${recurso}: a paginação repetiu registros e ainda surgiam itens na leitura ${passada}; a lista pode estar incompleta (${porId.size} itens).`);
+    return repetiu;
+  };
+
+  const geral = await listar();
+  semId.push(...geral.filter((r) => idBruto(recurso, r) === null));
+  if (!unir(geral)) return [...porId.values(), ...semId];
+
+  const esperados = geral.length - semId.length;
+  const naGeral = porId.size;
+  const janelas: [string, string][] = [[PRIMEIRA_DATA, somarDias(data, DIAS_A_FRENTE)]];
+  for (let n = 0; n < MAX_JANELAS && porId.size < esperados; n++) {
+    // A pilha devolve primeiro a metade mais recente, onde se concentram os itens.
+    const janela = janelas.pop();
+    if (janela === undefined) break;
+    const [de, ate] = janela;
+    if (unir(await listar({ query: filtroPorData(recurso, de, ate) })) && de < ate) {
+      const meio = somarDias(de, Math.floor(diasEntre(de, ate) / 2));
+      janelas.push([de, meio], [somarDias(meio, 1), ate]);
     }
   }
+
+  const faltam = esperados - porId.size;
+  avisos.push(
+    faltam > 0
+      ? `${recurso}: a listagem repete registros; ${faltam} de ${esperados} item(ns) não foram recuperados e ficaram fora desta coleta.`
+      : `${recurso}: a listagem repete registros; ${porId.size - naGeral} item(ns) omitidos foram recuperados por consultas por data.`,
+  );
   return [...porId.values(), ...semId];
 }
 
@@ -271,7 +291,7 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
           break;
         }
         case 'requests': {
-          const lista = await listarSemRepetir('requests', () => opcoes.fonte.requests(), avisos);
+          const lista = await listarSemRepetir('requests', (o) => opcoes.fonte.requests(o), opcoes.data, avisos);
           // Os comentários só vêm no detalhe. Sem eles o motor cobraria errado: uma falha derruba o recurso.
           const completos: RawRecord[] = [];
           for (const r of lista) {
@@ -287,7 +307,7 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
           break;
         }
         case 'processes': {
-          const lista = await listarSemRepetir('processes', () => opcoes.fonte.processes(), avisos);
+          const lista = await listarSemRepetir('processes', (o) => opcoes.fonte.processes(o), opcoes.data, avisos);
           if (opcoes.semPassos === true) {
             registros = lista;
             break;

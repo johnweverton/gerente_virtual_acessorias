@@ -264,6 +264,13 @@ export function mapEntregas(raw: unknown): Entrega[] {
 /** Recursos cujo detalhe é buscado um a um. */
 export type RecursoComDetalhe = 'requests' | 'processes';
 
+/** Parâmetros que restringem a listagem a uma janela de datas (início do processo, abertura da solicitação). */
+export function filtroPorData(recurso: RecursoComDetalhe, de: string, ate: string): Record<string, string> {
+  return recurso === 'processes'
+    ? { ProcInicioIni: de, ProcInicioFim: ate }
+    : { SolAberturaIni: de, SolAberturaFim: ate };
+}
+
 /** ID do registro bruto de solicitação ou processo, ou `null`. */
 export function idBruto(recurso: RecursoComDetalhe, raw: unknown): string | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;

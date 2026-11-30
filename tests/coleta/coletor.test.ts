@@ -11,6 +11,7 @@ import {
   gravarJsonAtomico,
   lerCursor,
   listarSemRepetir,
+  MAX_JANELAS,
   mascararProfundo,
   mesclarEmpresas,
   renderColeta,
@@ -252,36 +253,72 @@ describe('detalhes e paginação instável (Story 2.7)', () => {
     expect(idsDe(chamadas, 'processDetail')).toEqual([]);
   });
 
-  describe('listarSemRepetir', () => {
+  describe('listarSemRepetir (AC 8)', () => {
     const p = (...ids: number[]) => ids.map((i) => ({ ProcID: String(i) }));
-    const sequencia = (...leituras: RawRecord[][]) => {
-      let n = 0;
-      return { listar: () => Promise.resolve(leituras[Math.min(n++, leituras.length - 1)] ?? []), total: () => n };
-    };
+    const idsDeLista = (l: RawRecord[]) => l.map((r) => r.ProcID).sort();
+
+    /** Fonte que reproduz o defeito: a listagem geral troca itens por repetidos; janelas pequenas não. */
+    function fonteComJanelas(geral: RawRecord[], janela: (de: string, ate: string) => RawRecord[]) {
+      const consultas: [string, string][] = [];
+      const listar = (o?: { query?: Record<string, string | number> }) => {
+        if (o?.query === undefined) return Promise.resolve(geral);
+        const de = String(o.query.ProcInicioIni);
+        const ate = String(o.query.ProcInicioFim);
+        consultas.push([de, ate]);
+        return Promise.resolve(janela(de, ate));
+      };
+      return { listar, consultas };
+    }
 
     it('sem repetidos: uma leitura só, sem aviso', async () => {
-      const s = sequencia(p(1, 2));
+      const f = fonteComJanelas([...p(1, 2), { semId: true }], () => []);
       const avisos: string[] = [];
-      expect(await listarSemRepetir('processes', s.listar, avisos)).toEqual(p(1, 2));
-      expect(s.total()).toBe(1);
+      expect(await listarSemRepetir('processes', f.listar, DATA, avisos)).toEqual([...p(1, 2), { semId: true }]);
+      expect(f.consultas).toEqual([]);
       expect(avisos).toEqual([]);
     });
 
-    it('com repetidos: relê e une até não surgir ID novo', async () => {
-      const s = sequencia([...p(1, 2, 2), { semId: true }], [...p(3, 1), { semId: true }], p(2, 3));
+    it('com repetidos: divide as janelas até recuperar todos', async () => {
+      const dias: Record<string, number> = { '2026-01-10': 1, '2026-11-01': 2, '2026-11-02': 3, '2026-11-03': 4 };
+      // Janela com mais de 2 itens também omite um (repetindo o primeiro).
+      const f = fonteComJanelas([...p(1, 1, 2, 2), { semId: true }], (de, ate) => {
+        const dentro = p(...Object.entries(dias).filter(([d]) => d >= de && d <= ate).map(([, i]) => i));
+        const [primeiro] = dentro;
+        return dentro.length > 2 && primeiro !== undefined ? [...dentro.slice(0, -1), primeiro] : dentro;
+      });
       const avisos: string[] = [];
-      expect(await listarSemRepetir('processes', s.listar, avisos)).toEqual([...p(1, 2, 3), { semId: true }]);
-      expect(s.total()).toBe(3);
-      expect(avisos[0]).toContain('3 itens únicos');
+      const r = await listarSemRepetir('processes', f.listar, DATA, avisos);
+      expect(idsDeLista(r.filter((x) => 'ProcID' in x))).toEqual(['1', '2', '3', '4']);
+      expect(r).toHaveLength(5);
+      expect(avisos).toEqual(['processes: a listagem repete registros; 2 item(ns) omitidos foram recuperados por consultas por data.']);
+      expect(f.consultas[0]?.[0]).toBe('2000-01-01');
     });
 
-    it('para na quinta leitura e avisa que a lista pode estar incompleta', async () => {
-      let n = 0;
+    it('o que não puder ser recuperado é informado com a quantidade', async () => {
+      const f = fonteComJanelas(p(1, 1, 1), () => []);
       const avisos: string[] = [];
-      const r = await listarSemRepetir('requests', () => Promise.resolve([{ SolID: 'a' }, { SolID: 'a' }, { SolID: String(++n) }]), avisos);
-      expect(n).toBe(5);
-      expect(r).toHaveLength(6);
-      expect(avisos.join(' ')).toContain('pode estar incompleta');
+      expect(await listarSemRepetir('processes', f.listar, DATA, avisos)).toEqual(p(1));
+      expect(f.consultas).toHaveLength(1);
+      expect(avisos[0]).toContain('2 de 3 item(ns) não foram recuperados');
+    });
+
+    it('janela de um dia que repete não é dividida, e há um teto de consultas', async () => {
+      const f = fonteComJanelas(p(...Array.from({ length: 400 }, () => 1)), () => p(1, 1));
+      const avisos: string[] = [];
+      await listarSemRepetir('processes', f.listar, DATA, avisos);
+      expect(f.consultas).toHaveLength(MAX_JANELAS);
+      expect(f.consultas.some(([de, ate]) => de === ate)).toBe(true);
+      expect(avisos[0]).toContain('399 de 400');
+    });
+
+    it('solicitações usam o filtro de data de abertura', async () => {
+      const consultas: unknown[] = [];
+      const listar = (o?: unknown) => {
+        consultas.push(o);
+        return Promise.resolve(o === undefined ? [{ SolID: 'a' }, { SolID: 'a' }] : [{ SolID: 'b' }]);
+      };
+      await listarSemRepetir('requests', listar, DATA, []);
+      expect(consultas[1]).toMatchObject({ query: { SolAberturaIni: '2000-01-01' } });
     });
   });
 });
