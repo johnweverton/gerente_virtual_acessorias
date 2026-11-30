@@ -1,0 +1,20 @@
+schema: 1
+story: "2.7"
+story_title: "Adequar a coleta ao formato real da Acessórias"
+gate: FAIL
+status_reason: >-
+  A coleta perde 28 de 564 processos. A listagem geral repete linhas no lugar de outras de forma
+  estável; reler (AC 8) não recupera nada, e o aviso emitido não informa a perda.
+reviewer: "Quinn (Test Architect) — mesma sessão que implementou (revisão não independente)"
+reviewed_revision: "1ed0463"
+updated: "2026-11-30"
+top_issues:
+  - id: DADOS-001
+    severity: high
+    finding: >-
+      Consultas por janelas de ProcInicioIni/Fim encontram 28 processos ausentes da foto
+      (564 linhas na listagem geral, 536 IDs únicos; união com as janelas = 564).
+    suggested_action: >-
+      Quando houver repetidos, completar por janelas de data de início, dividindo as que ainda
+      repetem, até o número de IDs únicos igualar o de linhas da listagem geral; avisar quantos
+      faltarem. Exige ajuste do AC 8 pelo @po.
