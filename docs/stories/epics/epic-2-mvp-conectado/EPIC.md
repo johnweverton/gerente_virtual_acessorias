@@ -1,6 +1,6 @@
 # Épico 2: MVP interno conectado (rodada assistida via Zappy)
 
-**Status:** InProgress — Parte A concluída (2.1 a 2.6 Done, gates PASS); Parte B (2.7 e 2.8) aguardando credenciais · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
+**Status:** InProgress — Parte A concluída (2.1 a 2.6 Done, gates PASS); Parte B: 2.7 em andamento; 2.8 e 2.9 aguardando credenciais · **Data:** 2026-11-28 · **Dono:** @pm (Morgan)
 **PRD:** [`docs/prd/prd.md`](../../../prd/prd.md) §8 · **Spike Zappy:** [`docs/research/2026-11-28-zappy-api-spike.md`](../../../research/2026-11-28-zappy-api-spike.md) · **Depende de:** Épico 1 (Done)
 
 ---
@@ -16,7 +16,7 @@ Levar o núcleo do Épico 1 (modo sombra sobre fixtures) para uma **rodada assis
 O épico tem duas partes, separadas pela dependência de credenciais:
 
 - **Parte A (stories 2.1 a 2.6):** implementável e testável **sem credenciais**, com `fetch` e SDK mockados, como no Épico 1 (NFR-7). As credenciais só entram no teste real.
-- **Parte B (stories 2.7 e 2.8):** precisa de credenciais e infraestrutura do escritório (token da Acessórias, chave do Zappy, chave da Anthropic, projeto Supabase). Só começa quando a pendência de credenciais (CON-14) estiver resolvida.
+- **Parte B (stories 2.7 a 2.9):** precisa de credenciais e infraestrutura do escritório (token da Acessórias, chave do Zappy, chave da Anthropic, projeto Supabase). Só começa quando a pendência de credenciais (CON-14) estiver resolvida.
 
 **Fora do escopo:** painel web e "Minha página" (Épico 3), aprendizado por discordâncias (Épico 3), frente cliente (Épico 4).
 
@@ -25,7 +25,7 @@ O épico tem duas partes, separadas pela dependência de credenciais:
 As mesmas do Épico 1: Node 24, TypeScript strict (ESM), vitest, eslint e o alias `#src`. Mais estas:
 - **Claude:** SDK oficial `@anthropic-ai/sdk`. Modelos conforme Arq §4.3. Saída estruturada validada por schema.
 - **Credenciais:** só por variável de ambiente (`.env`, nunca versionado): `ACESSORIAS_BASE_URL`, `ACESSORIAS_API_TOKEN`, `ZAPPY_BASE_URL`, `ZAPPY_API_KEY`, `ZAPPY_CONNECTION_ID_TIME`, `ZAPPY_CONNECTION_ID_OFICIAL`, `ANTHROPIC_API_KEY`.
-- **Estado local da Parte A:** `Store` com implementação em arquivos JSON (`.dados/`, no `.gitignore`). O adaptador Supabase entra na 2.7, atrás da mesma interface.
+- **Estado local da Parte A:** `Store` com implementação em arquivos JSON (`.dados/`, no `.gitignore`). O adaptador Supabase entra na 2.8, atrás da mesma interface.
 
 ## 4. Stories
 
@@ -40,12 +40,15 @@ As mesmas do Épico 1: Node 24, TypeScript strict (ESM), vitest, eslint e o alia
 | **2.5** | Recebimento e interpretação de respostas: polling `GET /api/messages`, cursor, intenção (`concorda`, `discorda`, `ja_resolvi`, `nova_data`, `duvida`) | FR-14, FR-15 (só marcar `discordanciaAberta`) | 2.1, 2.3 |
 | **2.6** | Rodada assistida por CLI: `cobrar` gera rascunhos na fila; `fila` lista, aprova, edita e descarta; `enviar` manda as aprovadas; `conferir` faz a conferência do meio-dia | FR-10, FR-11, FR-13, FR-16, FR-26, FR-27 | 2.1 a 2.5 |
 
-### Parte B: credenciais e infraestrutura (bloqueada por CON-14)
+### Parte B: credenciais e infraestrutura
+
+Renumeração em 2026-11-30: com o token da Acessórias disponível, a 2.7 passou a ser a adequação ao formato real; o Supabase virou 2.8 e o agendamento, 2.9.
 
 | Story | Título | Requisitos |
 |---|---|---|
-| **2.7** | Persistência no Supabase (migrações do Arq §5, RLS, adaptador do `Store`) | FR-2, NFR-9 |
-| **2.8** | Agendamento (05h coleta, 07h30 cobrança, 12h30 conferência), feriados e primeira rodada assistida real | FR-1, FR-25, NFR-6 |
+| **2.7** | Adequar a coleta ao formato real da Acessórias: mapper, detalhes, paginação instável e fixtures | FR-1, FR-8, NFR-3, NFR-5 |
+| **2.8** | Persistência no Supabase (migrações do Arq §5, RLS, adaptador do `Store`) | FR-2, NFR-9 |
+| **2.9** | Agendamento (05h coleta, 07h30 cobrança, 12h30 conferência), feriados e primeira rodada assistida real | FR-1, FR-25, NFR-6 |
 
 ## 5. Definição de pronto do épico (Parte A)
 
@@ -60,7 +63,7 @@ As mesmas do Épico 1: Node 24, TypeScript strict (ESM), vitest, eslint e o alia
 
 ## 7. Decisões do PM
 
-- **D1:** o estado local da Parte A fica em arquivos JSON, atrás de uma interface `Store`. **Motivo:** permite a rodada assistida já no PC do escritório, sem esperar o Supabase. A 2.7 troca o adaptador.
+- **D1:** o estado local da Parte A fica em arquivos JSON, atrás de uma interface `Store`. **Motivo:** permite a rodada assistida já no PC do escritório, sem esperar o Supabase. A 2.8 troca o adaptador.
 - **D2:** a `CommentClassifier` passa a ser **assíncrona** (o LLM exige). A heurística do Épico 1 vira o fallback.
 - **D3:** a entrada de respostas é por **polling** (o spike não achou o corpo do webhook "Mensagens"). O webhook fica para quando o suporte do Zappy documentar o formato.
 - **D4:** na Parte A, o envio para clientes (templates) fica implementado no canal, mas **o fluxo não manda nada para clientes**. A frente cliente é o Épico 4.
@@ -69,7 +72,7 @@ As mesmas do Épico 1: Node 24, TypeScript strict (ESM), vitest, eslint e o alia
 
 | # | Risco | Mitigação |
 |---|---|---|
-| R1 | Payload real da Acessórias diferente das fixtures | O coletor guarda o bruto; o mapper é o único ponto de ajuste; teste real na 2.8 |
-| R2 | Formato real das respostas do Zappy diferente do Swagger | Contrato isolado em `zappy-channel.ts`; teste real com uma mensagem interna na 2.8 |
+| R1 | Payload real da Acessórias diferente das fixtures | O coletor guarda o bruto; o mapper é o único ponto de ajuste; teste real na 2.7 |
+| R2 | Formato real das respostas do Zappy diferente do Swagger | Contrato isolado em `zappy-channel.ts`; teste real com uma mensagem interna na 2.9 |
 | R3 | Custo ou latência do LLM | Cache por hash de conteúdo; reclassificação só com interação nova; métrica de custo por execução |
 | R4 | Envio duplicado | Outbox idempotente persistido (2.3) e chave de idempotência por destinatário + data + itens |
