@@ -3,15 +3,17 @@
  *
  * - Uma mensagem por destinatário interno; só entram itens com ação de cobrança
  *   (`parada`, `depende_colega`, `grave`, `sem_retorno`).
- * - No máximo 4 itens; o excedente vira "E mais X itens." (sem link; Épico 3).
- * - Cada item: empresa, título, dias de atraso, ação em uma linha e prazo da ação.
+ * - No máximo 4 blocos numerados (itens repetidos se agrupam; Story 2.13); o excedente vira
+ *   "E mais X pendências." (sem link; Épico 3). Layout em `formato.ts`.
+ * - Cada bloco: empresa, assunto, passo, dias de atraso e ação com o prazo dela.
  * - Ordem: gravidade da situação e depois mais dias de atraso.
  * - Fecho com porta aberta para discordar.
  * - O corpo final passa por `mask` (defesa extra: título e nome da empresa vêm crus da API).
  */
 import type { Colaborador, Empresa, ItemTipo, Mensagem, Processo, Situacao, Solicitacao } from '#src/domain/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
-import { diasEntre, type AvaliacaoItem } from '#src/rules/index.js';
+import { diasEntre, proximoDiaUtil, type AvaliacaoItem } from '#src/rules/index.js';
+import { agruparItens, blocosNumerados, dataBr, linhasOcultas, negrito, plural, primeiroNome } from './formato.js';
 import { chaveIdempotencia } from './outbox.js';
 
 /** Situações cobradas de colaboradores internos, da mais para a menos grave. */
@@ -26,6 +28,8 @@ export interface ItemComposto {
   situacao: Situacao;
   empresa: string;
   titulo: string;
+  assunto: string;
+  passo: string | null;
   /** `YYYY-MM-DD` ou `null`. */
   prazo: string | null;
   diasAtraso: number | null;
@@ -40,6 +44,8 @@ export interface MensagemComposta {
   itens: ItemComposto[];
   corpo: string;
   decisao_ids: string[];
+  /** Decisões de cada bloco numerado no corpo (posição 0 = item 1). */
+  numeracao: string[][];
 }
 
 export interface EntradaCompositor {
@@ -54,23 +60,12 @@ export interface EntradaCompositor {
   mask?: Mask;
 }
 
-/** `YYYY-MM-DD` → `dd/mm/aaaa`. */
-export function dataBr(iso: string): string {
-  const [a, m, d] = iso.slice(0, 10).split('-');
-  return `${d ?? ''}/${m ?? ''}/${a ?? ''}`;
-}
-
-function primeiroNome(nome: string): string {
-  return nome.trim().split(/\s+/u)[0] ?? nome;
-}
-
-function plural(n: number, singular: string, pluralTxt: string): string {
-  return `${n} ${n === 1 ? singular : pluralTxt}`;
-}
-
 export interface DescricaoItem {
   empresa: string;
   titulo: string;
+  /** Título sem o passo. */
+  assunto: string;
+  passo: string | null;
   /** `YYYY-MM-DD` ou `null`. */
   prazo: string | null;
   responsaveisIds: readonly string[];
@@ -102,9 +97,12 @@ export function descreverItem(itemTipo: ItemTipo, itemId: string, cat: CatalogoI
     id === null ? 'Sem empresa vinculada' : (cat.empresas.get(id)?.nome ?? `Empresa ${id}`);
   if (itemTipo === 'solicitacao') {
     const s = cat.solicitacoes.get(itemId);
+    const titulo = s?.titulo !== undefined && s.titulo !== '' ? s.titulo : `Solicitação ${itemId}`;
     return {
       empresa: nomeEmpresa(s?.empresa_id ?? null),
-      titulo: s?.titulo !== undefined && s.titulo !== '' ? s.titulo : `Solicitação ${itemId}`,
+      titulo,
+      assunto: titulo,
+      passo: null,
       prazo: s?.prazo ?? null,
       responsaveisIds: s?.responsaveis_ids ?? lista(s?.responsavel_id),
     };
@@ -114,6 +112,8 @@ export function descreverItem(itemTipo: ItemTipo, itemId: string, cat: CatalogoI
   return {
     empresa: nomeEmpresa(p?.empresa_id ?? null),
     titulo: p?.passo_atual ? `${matriz} (passo: ${p.passo_atual})` : matriz,
+    assunto: matriz,
+    passo: p?.passo_atual ? p.passo_atual : null,
     prazo: p?.prazo ?? null,
     responsaveisIds: lista(p?.responsavel_id),
   };
@@ -121,11 +121,13 @@ export function descreverItem(itemTipo: ItemTipo, itemId: string, cat: CatalogoI
 
 function textoAcao(av: AvaliacaoItem, destinatario: string, ehResponsavel: boolean, responsavel: string, hoje: string): string {
   const ate = `até ${dataBr(hoje)}`;
+  // Plano de conclusão pede preparo: vence no próximo dia útil, não no mesmo dia.
+  const planoAte = `até ${dataBr(proximoDiaUtil(hoje))}`;
   switch (av.decisao.situacao) {
     case 'grave':
       return ehResponsavel
-        ? `atraso grave; trate como prioridade e informe o plano de conclusão ${ate}.`
-        : `atraso grave com ${responsavel}; apoie e defina o plano de conclusão ${ate}.`;
+        ? `atraso grave; trate como prioridade e informe o plano de conclusão ${planoAte}.`
+        : `atraso grave com ${responsavel}; apoie e defina o plano de conclusão ${planoAte}.`;
     case 'sem_retorno':
       return `${plural(av.estado.vezesCobrado, 'cobrança', 'cobranças')} sem retorno de ${responsavel}; converse e registre o próximo passo ${ate}.`;
     case 'depende_colega':
@@ -143,24 +145,18 @@ function ordenar(a: ItemComposto, b: ItemComposto): number {
   );
 }
 
-function linhaPrazo(item: ItemComposto): string {
-  if (item.prazo === null) return 'Sem prazo definido';
-  return `${plural(item.diasAtraso ?? 0, 'dia', 'dias')} de atraso (prazo ${dataBr(item.prazo)})`;
-}
-
-function montarCorpo(nome: string, itens: readonly ItemComposto[], maxItens: number): string {
-  const visiveis = itens.slice(0, maxItens);
-  const resto = itens.length - visiveis.length;
-  const linhas = [`Bom dia, ${primeiroNome(nome)}! Estes itens precisam da sua atenção hoje:`, ''];
-  visiveis.forEach((item, i) => {
-    linhas.push(`${i + 1}. ${item.empresa} — ${item.titulo}`);
-    linhas.push(`   ${linhaPrazo(item)}`);
-    linhas.push(`   Ação: ${item.acao}`);
-    linhas.push('');
-  });
-  if (resto > 0) linhas.push(`E mais ${plural(resto, 'item', 'itens')}.`, '');
-  linhas.push('Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar.');
-  return linhas.join('\n');
+function montarCorpo(nome: string, grupos: readonly ItemComposto[][], maxItens: number): string {
+  const total = grupos.reduce((n, g) => n + g.length, 0);
+  return [
+    negrito(`Olá, ${primeiroNome(nome)}!`),
+    `Você tem *${plural(total, 'pendência', 'pendências')}* para tratar.${grupos.length > maxItens ? ' Estas são as prioritárias:' : ''}`,
+    '',
+    ...blocosNumerados(grupos.slice(0, maxItens)),
+    ...linhasOcultas(grupos, maxItens),
+    '*Como contestar*',
+    'Responda com o número do item e o motivo. Ex.: _item 2 não procede_',
+    'As pendências desse item ficam suspensas até o gestor avaliar.',
+  ].join('\n');
 }
 
 /** Compõe uma mensagem por destinatário interno, ordenadas pelo nome do destinatário. */
@@ -190,6 +186,8 @@ export function compor(entrada: EntradaCompositor): MensagemComposta[] {
         situacao: av.decisao.situacao,
         empresa: dados.empresa,
         titulo: dados.titulo,
+        assunto: dados.assunto,
+        passo: dados.passo,
         prazo: dados.prazo,
         diasAtraso: dados.prazo === null ? null : Math.max(0, diasEntre(dados.prazo, entrada.hoje)),
         acao: textoAcao(av, destinatario, dados.responsaveisIds.includes(destinatario), nomesDe(dados.responsaveisIds), entrada.hoje),
@@ -201,13 +199,15 @@ export function compor(entrada: EntradaCompositor): MensagemComposta[] {
   return [...porDestinatario.entries()]
     .map(([destinatario, itens]) => {
       const nome = colaboradores.get(destinatario)?.nome ?? destinatario;
-      const ordenados = [...itens].sort(ordenar);
+      const grupos = agruparItens([...itens].sort(ordenar));
+      const ordenados = grupos.flat();
       return {
         destinatario,
         nome,
         itens: ordenados,
-        corpo: mask(montarCorpo(nome, ordenados, maxItens)),
+        corpo: mask(montarCorpo(nome, grupos, maxItens)),
         decisao_ids: ordenados.map((i) => i.decisaoId),
+        numeracao: grupos.slice(0, maxItens).map((g) => g.map((i) => i.decisaoId)),
       };
     })
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.destinatario.localeCompare(b.destinatario));
@@ -219,6 +219,11 @@ export interface MetadadosMensagem {
   regraVersaoId: string;
   /** Canal previsto (padrão `whatsapp`). */
   canal?: string;
+}
+
+/** Decisões por número mostrado. Mensagens sem `numeracao` (anteriores à 2.13) numeram uma a uma. */
+export function numeracaoDe(m: Mensagem): string[][] {
+  return m.numeracao ?? m.decisao_ids.slice(0, MAX_ITENS_PADRAO).map((d) => [d]);
 }
 
 /** Converte a mensagem composta em `Mensagem` do outbox (status `rascunho`, NFR-2). */
@@ -240,6 +245,7 @@ export function paraMensagem(c: MensagemComposta, meta: MetadadosMensagem): Mens
     enviada_em: null,
     externa_id: null,
     decisao_ids: [...c.decisao_ids],
+    numeracao: c.numeracao.map((g) => [...g]),
     regra_versao_id: meta.regraVersaoId,
     chave_idempotencia: chave,
   };

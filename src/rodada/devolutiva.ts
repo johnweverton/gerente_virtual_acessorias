@@ -7,7 +7,19 @@
  */
 import type { DadosFixtures } from '#src/cli/fixtures.js';
 import type { ItemTipo, Mensagem } from '#src/domain/index.js';
-import { MAX_ITENS_PADRAO, catalogo, chaveIdempotencia, dataBr, descreverItem, type CatalogoItens } from '#src/messaging/index.js';
+import {
+  MAX_ITENS_PADRAO,
+  agruparItens,
+  blocosNumerados,
+  catalogo,
+  chaveIdempotencia,
+  dataBr,
+  descreverItem,
+  linhasOcultas,
+  negrito,
+  primeiroNome,
+  type CatalogoItens,
+} from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { diasEntre } from '#src/rules/index.js';
 import { aplicarCadastro, type EntradaCadastroTime, type Store } from '#src/store/index.js';
@@ -31,34 +43,30 @@ export interface ResultadoAvisos {
   semEnvio: { nome: string; motivo: 'sem_lider' | 'sem_whatsapp' | 'modo_sombra' }[];
 }
 
-const primeiroNome = (nome: string) => nome.trim().split(/\s+/u)[0] ?? nome;
-
 /** Texto da resposta sem o prefixo de intenção gravado na auditoria (`discorda: ...`). */
 const argumentoDe = (detalhe: string | null) => (detalhe ?? '').replace(/^discorda[^:]*:\s*/u, '').trim();
 
+/** Blocos numerados dos itens, já terminados em linha em branco. */
 function listaItens(itens: readonly Discordancia[], cat: CatalogoItens, hoje: string): string[] {
-  const linhas = itens.slice(0, MAX_ITENS_PADRAO).flatMap((d, i) => {
-    const [tipo = '', ...resto] = d.item.split(':');
-    const desc = descreverItem(tipo as ItemTipo, resto.join(':'), cat);
-    const atraso = desc.prazo === null ? null : Math.max(0, diasEntre(desc.prazo, hoje));
-    return [
-      `${i + 1}. ${desc.empresa} — ${desc.titulo}`,
-      ...(desc.prazo === null ? [] : [`   ${atraso === 1 ? '1 dia' : `${atraso ?? 0} dias`} de atraso (prazo ${dataBr(desc.prazo)})`]),
-    ];
-  });
-  const sobra = itens.length - MAX_ITENS_PADRAO;
-  if (sobra > 0) linhas.push(`E mais ${sobra} ${sobra === 1 ? 'item' : 'itens'}.`);
-  return linhas;
+  const grupos = agruparItens(
+    itens.map((d) => {
+      const [tipo = '', ...resto] = d.item.split(':');
+      const { empresa, assunto, passo, prazo } = descreverItem(tipo as ItemTipo, resto.join(':'), cat);
+      return { empresa, assunto, passo, prazo, diasAtraso: prazo === null ? null : Math.max(0, diasEntre(prazo, hoje)) };
+    }),
+  );
+  return [...blocosNumerados(grupos.slice(0, MAX_ITENS_PADRAO)), ...linhasOcultas(grupos, MAX_ITENS_PADRAO)];
 }
 
 export function corpoAvisoLider(lider: string, quem: string, itens: readonly Discordancia[], cat: CatalogoItens, hoje: string): string {
   const n = itens.length;
   return [
-    `Oi, ${primeiroNome(lider)}! ${quem} contestou ${n} ${n === 1 ? 'item da cobrança, que fica suspenso' : 'itens da cobrança, que ficam suspensos'} até a decisão do gestor:`,
+    negrito(`Oi, ${primeiroNome(lider)}!`),
+    `${quem} contestou *${n} ${n === 1 ? 'item' : 'itens'}* da cobrança, ${n === 1 ? 'que fica suspenso' : 'que ficam suspensos'} até a decisão do gestor:`,
     '',
     ...listaItens(itens, cat, hoje),
-    '',
-    `Resposta de ${primeiroNome(quem)}: "${argumentoDe(itens[0]?.argumento ?? null)}"`,
+    `*Resposta de ${primeiroNome(quem)}:*`,
+    `"${argumentoDe(itens[0]?.argumento ?? null)}"`,
     '',
     'Se tiver alguma informação que ajude na decisão, responda aqui.',
   ].join('\n');
@@ -79,12 +87,12 @@ export function corpoDevolutiva(
       ? `Sua contestação foi aceita: ${um ? 'o item sai' : 'os itens saem'} da cobrança${ate === null ? '' : ` até ${dataBr(ate)}`}.`
       : `Sua contestação não foi aceita: ${um ? 'o item volta' : 'os itens voltam'} para a cobrança.`;
   return [
-    `Oi, ${primeiroNome(nome)}! O gestor avaliou sua resposta sobre ${um ? 'este item' : 'estes itens'}:`,
+    negrito(`Oi, ${primeiroNome(nome)}!`),
+    `O gestor avaliou sua resposta sobre ${um ? 'este item' : 'estes itens'}:`,
     '',
     ...listaItens(itens, cat, hoje),
-    '',
-    efeito,
-    `Motivo: ${motivo.trim()}`,
+    `*Decisão:* ${efeito}`,
+    `*Motivo:* ${motivo.trim()}`,
     '',
     'Se ficou alguma dúvida, responda aqui.',
   ].join('\n');

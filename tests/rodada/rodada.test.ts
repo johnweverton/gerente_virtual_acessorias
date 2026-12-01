@@ -223,7 +223,7 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
     const devolutiva = (await store.outbox.listar()).find((m) => m.template === 'devolutiva');
     expect(devolutiva).toMatchObject({ destinatario: '201', status: 'rascunho', decisao_ids: [] });
     expect(devolutiva?.corpo).toContain('foi aceita: o item sai da cobrança até 10/12/2026.');
-    expect(devolutiva?.corpo).toContain('Motivo: responsável trocado');
+    expect(devolutiva?.corpo).toContain('*Motivo:* responsável trocado');
     expect((await decidir('aceitar', aceito, '--motivo', 'de novo')).codigo).toBe(SAIDA.argumentos);
     if (abertos.length > 1) {
       const recusa = await decidir('recusar', '--mensagem', msg201?.id ?? '', '--motivo', 'segue pendente');
@@ -416,21 +416,21 @@ describe('instanteSaoPaulo', () => {
 });
 
 describe('textos da conferência (AC 4)', () => {
-  const item = (n: number) => ({ decisaoId: `r:solicitacao:${n}`, itemTipo: 'solicitacao' as const, itemId: String(n), situacao: 'igual' as const, empresa: `Empresa ${n}`, titulo: `Título ${n}` });
+  const item = (n: number) => ({ decisaoId: `r:solicitacao:${n}`, itemTipo: 'solicitacao' as const, itemId: String(n), situacao: 'igual' as const, empresa: `Empresa ${n}`, titulo: `Título ${n}`, assunto: `Título ${n}`, passo: null });
 
   it('retorno lista até 4 itens, agradece o andamento e abre a porta para discordar', () => {
     const t = corpoRetorno('Ana Souza', [1, 2, 3, 4, 5].map(item), 2);
-    expect(t).toMatch(/^Oi, Ana! De manhã te mandei as pendências, não tive retorno e conferi agora: seguem iguais\./);
-    expect(t).toContain('4. Empresa 4 — Título 4');
+    expect(t).toMatch(/^\*Oi, Ana!\*\nDe manhã te mandei as pendências, não tive retorno e conferi agora: \*seguem iguais\*\./);
+    expect(t).toContain('*4. Empresa 4*\nTítulo 4');
     expect(t).not.toContain('Empresa 5');
-    expect(t).toContain('E mais 1 item.');
+    expect(t).toContain('E mais 1 pendência.');
     expect(t).toContain('Obrigado pelo andamento em 2 itens.');
     expect(t).toContain('me responda aqui com o número dele');
-    expect(corpoRetorno('Bruno', [item(1)], 0)).toContain('a pendência, não tive retorno e conferi agora: segue igual.');
+    expect(corpoRetorno('Bruno', [item(1)], 0)).toContain('a pendência, não tive retorno e conferi agora: *segue igual*.');
   });
 
   it('reconhecimento no singular e no plural', () => {
-    expect(corpoReconhecimento('Paula Lima', 1)).toBe('Oi, Paula! Conferi e vi movimentação na sua pendência de hoje. Obrigado!');
-    expect(corpoReconhecimento('Paula Lima', 6)).toBe('Oi, Paula! Conferi e vi movimentação nas suas 6 pendências de hoje. Obrigado!');
+    expect(corpoReconhecimento('Paula Lima', 1)).toBe('*Oi, Paula!*\nConferi e vi movimentação na sua pendência de hoje. Obrigado!');
+    expect(corpoReconhecimento('Paula Lima', 6)).toBe('*Oi, Paula!*\nConferi e vi movimentação nas suas 6 pendências de hoje. Obrigado!');
   });
 });

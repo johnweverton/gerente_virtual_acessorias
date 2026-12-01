@@ -168,6 +168,8 @@ export interface Mensagem {
   externa_id: string | null;
   /** Decisões que originaram a mensagem (Decisão do PO 6). */
   decisao_ids: string[];
+  /** Decisões de cada item numerado no corpo (Story 2.13). Ausente: um item por decisão. */
+  numeracao?: string[][];
   /** Versão de regra vigente na geração (Decisão do PO 6). */
   regra_versao_id: string;
   /** Chave para evitar envio duplicado (Decisão do PO 6). */

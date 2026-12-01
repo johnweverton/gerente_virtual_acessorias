@@ -14,7 +14,7 @@
  */
 import { lerFixtures } from '#src/cli/fixtures.js';
 import type { ItemTipo, Mensagem } from '#src/domain/index.js';
-import { catalogo, chaveIdempotencia, descreverItem } from '#src/messaging/index.js';
+import { agruparItens, blocosNumerados, catalogo, chaveIdempotencia, descreverItem, linhasOcultas, negrito } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { isEncerrado, itemSuspenso, type Regras } from '#src/rules/index.js';
 import { aplicarCadastro, itemDaDecisao, type EntradaCadastroTime, type Store } from '#src/store/index.js';
@@ -28,6 +28,8 @@ export interface ItemConferido {
   situacao: SituacaoConferencia;
   empresa: string;
   titulo: string;
+  assunto: string;
+  passo: string | null;
 }
 
 export interface OpcoesConferir {
@@ -69,20 +71,26 @@ export function instanteSaoPaulo(valor: string): number {
   return Date.parse(temFuso ? base : `${base}-03:00`);
 }
 
+/** Blocos do retorno: só empresa, assunto e passo. */
+function gruposDoRetorno(iguais: readonly ItemConferido[]) {
+  return agruparItens(iguais.map(({ decisaoId, empresa, assunto, passo }) => ({ decisaoId, empresa, assunto, passo })));
+}
+
 export function corpoRetorno(nome: string, iguais: readonly ItemConferido[], andaram: number, maxItens = 4): string {
   const primeiro = nome.split(' ')[0] ?? nome;
   const n = iguais.length;
+  const grupos = gruposDoRetorno(iguais);
   const linhas = [
-    `Oi, ${primeiro}! De manhã te mandei ${plural(n, 'a pendência', 'as pendências')}, não tive retorno e conferi agora: ${plural(n, 'segue igual', 'seguem iguais')}.`,
+    negrito(`Oi, ${primeiro}!`),
+    `De manhã te mandei ${plural(n, 'a pendência', 'as pendências')}, não tive retorno e conferi agora: *${plural(n, 'segue igual', 'seguem iguais')}*.`,
     '',
-    ...iguais.slice(0, maxItens).map((i, k) => `${k + 1}. ${i.empresa} — ${i.titulo}`),
+    ...blocosNumerados(grupos.slice(0, maxItens)),
+    ...linhasOcultas(grupos, maxItens),
+    '*Consegue resolver hoje?*',
+    'Se estiver travado, me conta aqui o que está acontecendo e registra na solicitação o motivo e o próximo passo com data.',
+    '*Prazo:* hoje até o fim do dia.',
+    '',
   ];
-  if (n > maxItens) linhas.push(`E mais ${n - maxItens} ${plural(n - maxItens, 'item', 'itens')}.`);
-  linhas.push(
-    '',
-    'Consegue resolver hoje? Se estiver travado, me conta aqui o que está acontecendo e registra na solicitação o motivo e o próximo passo com data.',
-    'Prazo: hoje até o fim do dia.',
-  );
   if (andaram > 0) linhas.push(`Obrigado pelo andamento em ${andaram} ${plural(andaram, 'item', 'itens')}.`);
   linhas.push('Se algum item não procede, me responda aqui com o número dele e o porquê.');
   return linhas.join('\n');
@@ -90,7 +98,7 @@ export function corpoRetorno(nome: string, iguais: readonly ItemConferido[], and
 
 export function corpoReconhecimento(nome: string, andaram: number): string {
   const primeiro = nome.split(' ')[0] ?? nome;
-  return `Oi, ${primeiro}! Conferi e vi movimentação ${andaram === 1 ? 'na sua pendência de hoje' : `nas suas ${andaram} pendências de hoje`}. Obrigado!`;
+  return `${negrito(`Oi, ${primeiro}!`)}\nConferi e vi movimentação ${andaram === 1 ? 'na sua pendência de hoje' : `nas suas ${andaram} pendências de hoje`}. Obrigado!`;
 }
 
 export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
@@ -136,7 +144,7 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
       resultado.porSituacao[s]++;
       if (s === 'sem_dados' || s === 'em_validacao') continue;
       const desc = descreverItem(item.itemTipo, item.itemId, cat);
-      itens.push({ decisaoId: d, ...item, situacao: s, empresa: mask(desc.empresa), titulo: mask(desc.titulo) });
+      itens.push({ decisaoId: d, ...item, situacao: s, empresa: mask(desc.empresa), titulo: mask(desc.titulo), assunto: mask(desc.assunto), passo: desc.passo === null ? null : mask(desc.passo) });
     }
     if (itens.length === 0) continue;
     const iguais = itens.filter((i) => i.situacao === 'igual');
@@ -158,6 +166,7 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
       externa_id: null,
       // O retorno é uma nova cobrança dos itens parados (conta para o K); o reconhecimento não cobra nada.
       decisao_ids: tipo === 'retorno' ? iguais.map((i) => i.decisaoId) : [],
+      numeracao: tipo === 'retorno' ? gruposDoRetorno(iguais).slice(0, o.maxItens ?? 4).map((g) => g.map((i) => i.decisaoId)) : [],
       regra_versao_id: m.regra_versao_id,
       chave_idempotencia: chave,
     };

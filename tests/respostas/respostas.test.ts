@@ -250,6 +250,9 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
     const m = msg({ decisao_ids: [1, 2, 3, 4, 5].map((n) => `run-1:processo:${n}`) });
     expect(decisoesContestadas(m, [4, 5])).toEqual(['run-1:processo:4']);
     expect(decisoesContestadas(m, undefined)).toHaveLength(5);
+    const agrupada = { ...m, numeracao: [m.decisao_ids.slice(0, 3), m.decisao_ids.slice(3, 4)] };
+    expect(decisoesContestadas(agrupada, [1])).toEqual(m.decisao_ids.slice(0, 3));
+    expect(decisoesContestadas(agrupada, [3])).toEqual([]);
   });
 
   it('sem cadastro e sem vínculo vão só para a auditoria', async () => {

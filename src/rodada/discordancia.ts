@@ -4,7 +4,7 @@
  * - `recusar` (improcedente): o item volta à cobrança. Também reabre um item aceito antes.
  * Toda decisão exige motivo e vai para a auditoria. Regra nova e caso-ouro ficam para o Épico 3.
  */
-import { MAX_ITENS_PADRAO } from '#src/messaging/index.js';
+import { numeracaoDe } from '#src/messaging/index.js';
 import type { EstadoItem } from '#src/rules/index.js';
 import { chaveEstado, itemDaDecisao, type Store } from '#src/store/index.js';
 import { FilaError } from './fila.js';
@@ -21,7 +21,7 @@ export interface Discordancia {
   em: string | null;
   argumento: string | null;
   mensagemId: string | null;
-  /** Número mostrado na mensagem (`1` a `4`) ou `null` quando o item estava no resumo. */
+  /** Número do bloco mostrado na mensagem (`1` a `4`) ou `null` quando o item estava no resumo. */
   numero: number | null;
 }
 
@@ -39,10 +39,13 @@ export async function listarDiscordancias(store: Store): Promise<Discordancia[]>
     .map((e): Discordancia => {
       const item = chaveEstado(e.itemTipo, e.itemId);
       const evento = origem.get(item);
-      const posicao = mensagens.get(evento?.mensagemId ?? '')?.decisao_ids.findIndex((d) => {
-        const i = itemDaDecisao(d);
-        return i !== null && chaveEstado(i.itemTipo, i.itemId) === item;
-      });
+      const mensagem = mensagens.get(evento?.mensagemId ?? '');
+      const posicao = (mensagem === undefined ? [] : numeracaoDe(mensagem)).findIndex((grupo) =>
+        grupo.some((d) => {
+          const i = itemDaDecisao(d);
+          return i !== null && chaveEstado(i.itemTipo, i.itemId) === item;
+        }),
+      );
       return {
         item,
         situacao: e.discordanciaAberta ? 'aberta' : 'aceita',
@@ -51,7 +54,7 @@ export async function listarDiscordancias(store: Store): Promise<Discordancia[]>
         em: evento?.em ?? null,
         argumento: evento?.detalhe ?? respostas.get(`${evento?.mensagemId ?? ''}:${evento?.quem ?? ''}`) ?? null,
         mensagemId: evento?.mensagemId ?? null,
-        numero: posicao === undefined || posicao < 0 || posicao >= MAX_ITENS_PADRAO ? null : posicao + 1,
+        numero: posicao < 0 ? null : posicao + 1,
       };
     })
     .sort((a, b) => a.situacao.localeCompare(b.situacao) || (a.em ?? '').localeCompare(b.em ?? '') || (a.numero ?? 99) - (b.numero ?? 99) || a.item.localeCompare(b.item));

@@ -12,7 +12,7 @@
  * Idempotência: os IDs já processados ficam no `kv` do Store.
  */
 import type { Mensagem, StatusMensagem } from '#src/domain/index.js';
-import { MAX_ITENS_PADRAO, transicionar, type AlvoResposta, type InboundMessage } from '#src/messaging/index.js';
+import { numeracaoDe, transicionar, type AlvoResposta, type InboundMessage } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { itemDaDecisao, normalizarWhatsappBr, type EntradaCadastroTime, type Store } from '#src/store/index.js';
 import { HeuristicReplyInterpreter, type Intencao, type ReplyInterpreter } from './interpretador.js';
@@ -95,10 +95,10 @@ export function alvosDeResposta(mensagens: readonly Mensagem[], cadastro: readon
   return [...porPessoa.values()];
 }
 
-/** Decisões contestadas: as citadas pelo número mostrado na mensagem ou, sem número, todas. */
+/** Decisões contestadas: as dos itens citados pelo número mostrado na mensagem ou, sem número, todas. */
 export function decisoesContestadas(m: Mensagem, itens: readonly number[] | undefined): string[] {
   if (itens === undefined) return [...m.decisao_ids];
-  const numerados = m.decisao_ids.slice(0, MAX_ITENS_PADRAO);
+  const numerados = numeracaoDe(m);
   return itens.flatMap((n) => numerados[n - 1] ?? []);
 }
 

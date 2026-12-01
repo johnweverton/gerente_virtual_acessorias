@@ -68,11 +68,13 @@ MODO SOMBRA: nada foi enviado
 == Mensagens (5) ==
 
 --- Para: Ana Souza (201) · 5 itens · msg-04edd31b0a337f8a · rascunho ---
-Bom dia, Ana! Estes itens precisam da sua atenção hoje:
+*Olá, Ana!*
+Você tem *5 pendências* para tratar. Estas são as prioritárias:
 
-1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ
-   49 dias de atraso (prazo 10/10/2026)
-   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.
+*1. Ateliê Linha Fina ME*
+Regularização cadastral do CNPJ
+• 49 dias de atraso (prazo 10/10/2026)
+• *Ação:* Atraso grave; trate como prioridade e informe o plano de conclusão até 30/11/2026.
 ...
 ```
 
