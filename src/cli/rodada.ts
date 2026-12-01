@@ -13,7 +13,10 @@ import {
   aprovar,
   cobrar,
   conferir,
+  decidirDiscordancias,
   descartar,
+  listarDiscordancias,
+  renderDiscordancias,
   editar,
   enviarAprovadas,
   listarFila,
@@ -26,7 +29,7 @@ import type { Regras } from '#src/rules/index.js';
 import { CadastroTimeError, FileStore, comTrava, lerCadastroTime, type ChaveValorRepository } from '#src/store/index.js';
 import { ArgumentoError } from './erros.js';
 
-export const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir']);
+export const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir', 'discordancia']);
 
 export interface ContextoRodada {
   cwd: string;
@@ -59,6 +62,9 @@ function opcoes(argv: readonly string[]) {
         modo: { type: 'string' },
         usuario: { type: 'string' },
         todas: { type: 'boolean' },
+        mensagem: { type: 'string' },
+        motivo: { type: 'string' },
+        ate: { type: 'string' },
         texto: { type: 'string' },
         confirmar: { type: 'boolean' },
         liberar: { type: 'string', multiple: true },
@@ -188,6 +194,43 @@ export async function executarRodada(comando: string, argv: readonly string[], c
           return { texto: `Editada: ${m.id}\n\n${m.corpo}\n`, codigo: 0 };
         }
         throw new ArgumentoError('Use "fila listar|ver <id>|aprovar <id...>|aprovar --todas|editar <id> --texto <arquivo>|descartar <id>".');
+      });
+    }
+
+    if (comando === 'discordancia') {
+      permitir(comando, v, ['dados', 'mensagem', 'motivo', 'ate', 'usuario']);
+      const [acao, ...itens] = positionals;
+      const dados = await pastaExistente(ctx.cwd, v.dados, 'dados');
+      if (acao === 'listar') {
+        if (itens.length > 0 || v.mensagem !== undefined || v.motivo !== undefined || v.ate !== undefined) {
+          throw new ArgumentoError('"discordancia listar" só recebe --dados.');
+        }
+        return { texto: renderDiscordancias(await listarDiscordancias(await FileStore.abrir(dados, ctx.mask))), codigo: 0 };
+      }
+      if (acao !== 'aceitar' && acao !== 'recusar') {
+        throw new ArgumentoError('Use "discordancia listar|aceitar|recusar".');
+      }
+      if (itens.length === 0 && v.mensagem === undefined) throw new ArgumentoError('Informe os itens (tipo:id) ou --mensagem <id>.');
+      if (v.motivo === undefined || v.motivo.trim() === '') throw new ArgumentoError('--motivo é obrigatório.');
+      if (v.ate !== undefined) {
+        if (acao !== 'aceitar') throw new ArgumentoError('--ate só vale para "discordancia aceitar".');
+        if (!DATA.test(v.ate) || v.ate < ctx.hoje) throw new ArgumentoError('--ate deve ser uma data YYYY-MM-DD a partir de hoje.');
+      }
+      const motivo = v.motivo;
+      return await comTrava(dados, async () => {
+        const store = await FileStore.abrir(dados, ctx.mask);
+        const decididos = await decidirDiscordancias({
+          store,
+          veredito: acao,
+          itens,
+          ...(v.mensagem === undefined ? {} : { mensagemId: v.mensagem }),
+          motivo,
+          ate: v.ate ?? null,
+          usuario,
+          agora: ctx.agora,
+        });
+        const efeito = acao === 'aceitar' ? `aceitas (sem cobrança ${v.ate === undefined ? 'até ser reaberta' : `até ${v.ate}`})` : 'recusadas (voltam à cobrança)';
+        return { texto: `Discordâncias ${efeito}: ${decididos.length}\n${decididos.map((i) => `  ${i}`).join('\n')}\n`, codigo: 0 };
       });
     }
 

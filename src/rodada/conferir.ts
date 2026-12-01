@@ -6,8 +6,8 @@
  * - `movimentou`: houve comentário depois do envio da cobrança;
  * - `igual`: nada mudou;
  * - `sem_dados`: o item não veio na recoleta (não entra na mensagem);
- * - `em_validacao`: a pessoa discordou e o gestor ainda não decidiu (FR-15): o item não é cobrado
- *   nem agradecido até a decisão (QA REGRA-001).
+ * - `em_validacao`: a pessoa discordou e o gestor ainda não decidiu, ou aceitou a discordância
+ *   (FR-15): o item não é cobrado nem agradecido (QA REGRA-001).
  * Por pessoa: com algum item `igual`, gera um **retorno** listando-os (e agradece o que andou);
  * se tudo andou, gera um **reconhecimento**. As mensagens entram na fila como `rascunho`.
  * A conferência olha a Acessórias, não a conversa (princípio P2).
@@ -16,7 +16,7 @@ import { lerFixtures } from '#src/cli/fixtures.js';
 import type { ItemTipo, Mensagem } from '#src/domain/index.js';
 import { catalogo, chaveIdempotencia, descreverItem } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
-import { isEncerrado, type Regras } from '#src/rules/index.js';
+import { isEncerrado, itemSuspenso, type Regras } from '#src/rules/index.js';
 import { aplicarCadastro, itemDaDecisao, type EntradaCadastroTime, type Store } from '#src/store/index.js';
 
 export type SituacaoConferencia = 'resolvido' | 'movimentou' | 'igual' | 'sem_dados' | 'em_validacao';
@@ -84,7 +84,7 @@ export function corpoRetorno(nome: string, iguais: readonly ItemConferido[], and
     'Prazo: hoje até o fim do dia.',
   );
   if (andaram > 0) linhas.push(`Obrigado pelo andamento em ${andaram} ${plural(andaram, 'item', 'itens')}.`);
-  linhas.push('Se algo não fizer sentido, me responda aqui explicando o porquê.');
+  linhas.push('Se algum item não procede, me responda aqui com o número dele e o porquê.');
   return linhas.join('\n');
 }
 
@@ -130,7 +130,8 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
     for (const d of m.decisao_ids) {
       const item = itemDaDecisao(d);
       if (item === null) continue;
-      const emValidacao = (await o.store.estado.obter(item.itemTipo, item.itemId))?.discordanciaAberta === true;
+      const estado = await o.store.estado.obter(item.itemTipo, item.itemId);
+      const emValidacao = estado !== undefined && itemSuspenso(estado, o.hoje);
       const s = emValidacao ? 'em_validacao' : situacao(item.itemTipo, item.itemId, m.enviada_em ?? '');
       resultado.porSituacao[s]++;
       if (s === 'sem_dados' || s === 'em_validacao') continue;

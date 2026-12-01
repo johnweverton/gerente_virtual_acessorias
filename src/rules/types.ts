@@ -58,6 +58,13 @@ export interface EstadoItem {
   /** `YYYY-MM-DD` ou `null`. */
   ultimaCobrancaEm: string | null;
   discordanciaAberta: boolean;
+  /** Discordância aceita pelo gestor: sem cobrança até `ate` (`null` = até ser reaberta). */
+  dispensa?: { ate: string | null };
+}
+
+/** Item fora da cobrança em `hoje`: discordância aberta ou dispensa vigente. */
+export function itemSuspenso(estado: EstadoItem, hoje: string): boolean {
+  return estado.discordanciaAberta || (estado.dispensa !== undefined && (estado.dispensa.ate === null || hoje <= estado.dispensa.ate));
 }
 
 /** Saída do classificador; mesma forma prevista para o LLM (Arq §4.3). */

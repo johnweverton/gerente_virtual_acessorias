@@ -10,6 +10,7 @@ import {
   EstadoMotor,
   isElegivel,
   isEncerrado,
+  itemSuspenso,
   parteData,
   validarEstado,
   validarRegras,
@@ -314,5 +315,17 @@ describe('avaliar (motor)', () => {
     const copia = JSON.stringify(e);
     avaliar(e);
     expect(JSON.stringify(e)).toBe(copia);
+  });
+});
+
+describe('dispensa aceita pelo gestor (Story 2.11)', () => {
+  it('item fica suspenso enquanto a dispensa vale', () => {
+    const base = { itemTipo: 'processo' as const, itemId: '1', vezesCobrado: 0, ultimaCobrancaEm: null, discordanciaAberta: false };
+    expect(itemSuspenso(base, '2026-12-01')).toBe(false);
+    expect(itemSuspenso({ ...base, dispensa: { ate: null } }, '2030-01-01')).toBe(true);
+    expect(itemSuspenso({ ...base, dispensa: { ate: '2026-12-01' } }, '2026-12-01')).toBe(true);
+    expect(itemSuspenso({ ...base, dispensa: { ate: '2026-12-01' } }, '2026-12-02')).toBe(false);
+    expect(validarEstado({ itens: [{ ...base, dispensa: { ate: null } }] }).de('processo', '1').dispensa).toEqual({ ate: null });
+    expect(() => validarEstado({ itens: [{ ...base, dispensa: { ate: 'x' } }] })).toThrow('dispensa.ate');
   });
 });

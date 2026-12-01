@@ -119,7 +119,8 @@ O gestor aprova cada mensagem antes do envio. O modo automático só é liberado
 | | `gerente-virtual fila aprovar <id...>` ou `aprovar --todas --dados .dados` | Aprova |
 | 08h | `gerente-virtual enviar --dados .dados` | Prévia do envio |
 | 08h | `gerente-virtual enviar --dados .dados --confirmar` | Envia só as aprovadas pelo Zappy. Um envio interrompido fica "pendente de verificação": confira no Zappy e, se não chegou, use `--liberar <id>` |
-| durante o dia | `gerente-virtual respostas --dados .dados` | Lê e interpreta as respostas; discordâncias suspendem a cobrança |
+| durante o dia | `gerente-virtual respostas --dados .dados` | Lê só as conversas de quem recebeu cobrança; discordâncias suspendem o item citado ("item 2"), ou todos se não houver número |
+| quando houver discordância | `gerente-virtual discordancia listar --dados .dados`, depois `aceitar` ou `recusar` com `--motivo` | O gestor decide: aceitar tira o item da cobrança; recusar o devolve |
 | 12h30 | `gerente-virtual coletar --saida .dados/coletas-meio-dia --sem-passos` | Recoleta rápida, sem o passo atual dos processos |
 | 12h30 | `gerente-virtual conferir --fotos .dados/coletas-meio-dia/AAAA-MM-DD --dados .dados` | Retorno a quem não mexeu e reconhecimento a quem resolveu (vai para a fila) |
 | 13h | `fila aprovar` e `enviar --confirmar` | Envia a conferência aprovada |

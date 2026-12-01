@@ -40,12 +40,18 @@ export interface InboundMessage {
   respostaA: string | null;
 }
 
+/** Conversa a consultar por respostas: uma mensagem já enviada e o número de quem a recebeu. */
+export interface AlvoResposta {
+  externaId: string;
+  numero: string;
+}
+
 export interface MessageChannel {
   /** Nome do adaptador (diagnóstico e testes). */
   readonly nome: string;
   send(msg: OutboundMessage): Promise<SendResult>;
   /** Interpreta o payload de webhook; `null` quando não é mensagem reconhecida. */
   parseInbound(payload: unknown): InboundMessage | null;
-  /** Fallback por polling, quando o canal não tem webhook. */
-  fetchInbound?(since: Date): Promise<InboundMessage[]>;
+  /** Fallback por polling, quando o canal não tem webhook. Lê só as conversas dos `alvos`. */
+  fetchInbound?(since: Date, alvos: readonly AlvoResposta[]): Promise<InboundMessage[]>;
 }

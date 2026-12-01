@@ -71,6 +71,8 @@ Uso:
   gerente-virtual fila listar|ver <id>|aprovar <id...>|aprovar --todas|editar <id> --texto <arquivo>|descartar <id> --dados <pasta>
   gerente-virtual enviar --dados <pasta> [--confirmar] [--liberar <id>]
   gerente-virtual conferir --fotos <pasta> --dados <pasta> [--data YYYY-MM-DD]
+  gerente-virtual discordancia listar --dados <pasta>
+  gerente-virtual discordancia aceitar|recusar <tipo:id...>|--mensagem <id> --motivo <texto> [--ate YYYY-MM-DD] --dados <pasta>
 
 Rodada assistida (cobrar, fila, enviar, conferir):
   "cobrar" gera as cobranças do dia como rascunho na fila (nada é enviado); "fila" revisa,
@@ -81,10 +83,16 @@ Rodada assistida (cobrar, fila, enviar, conferir):
   automático não está disponível. Ações da fila registram --usuario (ou GERENTE_USUARIO).
 
 Comando respostas:
-  Busca no Zappy as respostas do time (desde o último processamento, ou desde --data),
-  identifica quem respondeu pelo cadastro-time.json da pasta de dados, vincula à cobrança
-  enviada, interpreta a intenção (concorda, discorda, ja_resolvi, nova_data, duvida) e
-  atualiza a fila e o estado: quem discorda não é cobrado de novo até o gestor decidir.
+  Lê no Zappy só as conversas de quem recebeu mensagem do agente hoje ou no dia útil
+  anterior (desde o último processamento, ou desde --data), vincula à mensagem enviada,
+  interpreta a intenção (concorda, discorda, ja_resolvi, nova_data, duvida) e atualiza a
+  fila e o estado. "Discordo do item 2" suspende só o item 2; discordância sem número
+  suspende todos os itens da mensagem.
+
+Comando discordancia (decisão do gestor):
+  "listar" mostra os itens suspensos e o argumento da pessoa; "aceitar" tira o item da
+  cobrança (até --ate ou até ser reaberto); "recusar" devolve o item à cobrança e também
+  reabre um item aceito. --motivo é obrigatório e fica na auditoria.
   gerente-virtual --help
 
 Comando coletar:
@@ -175,7 +183,7 @@ type Interpretado =
   | { ajuda: false; comando: 'rodada'; nome: string; argv: string[] };
 
 /** Comandos da rodada assistida (Story 2.6), com parser próprio em `rodada.ts`. */
-const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir']);
+const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir', 'discordancia']);
 
 function formatoDe(valor: string | undefined): 'texto' | 'json' {
   const formato = valor ?? 'texto';

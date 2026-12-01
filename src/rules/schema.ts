@@ -234,8 +234,15 @@ export function validarEstado(json: unknown): EstadoMotor {
         'vezesCobrado',
         'ultimaCobrancaEm',
         'discordanciaAberta',
+        'dispensa',
       ]);
       if (!o) return;
+      let dispensa: { ate: string | null } | undefined;
+      if (o.dispensa !== undefined) {
+        const d = v.objeto(o.dispensa, `${base}.dispensa`, ['ate']);
+        const ate = d === null ? undefined : v.data(d, 'ate', `${base}.dispensa.`, true);
+        if (ate !== undefined) dispensa = { ate };
+      }
       const tipo = o.itemTipo;
       if (!ITEM_TIPOS.includes(tipo as ItemTipo)) {
         v.erro(`${base}.itemTipo`, tipo === undefined ? 'campo ausente' : 'deve ser "solicitacao" ou "processo"');
@@ -258,6 +265,7 @@ export function validarEstado(json: unknown): EstadoMotor {
           vezesCobrado: vezes,
           ultimaCobrancaEm: ultima,
           discordanciaAberta: disc,
+          ...(dispensa === undefined ? {} : { dispensa }),
         });
       }
     });

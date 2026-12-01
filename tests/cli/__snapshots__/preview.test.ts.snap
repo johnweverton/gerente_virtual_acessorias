@@ -199,7 +199,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "04edd31b0a337f8a3b1c89efaf53ac406c7987d9bcbf6aef23b41e385692410b",
-      "corpo": "Bom dia, Ana! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.\\n\\n2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)\\n   14 dias de atraso (prazo 14/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro\\n   8 dias de atraso (prazo 20/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED])\\n   7 dias de atraso (prazo 21/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nE mais 1 item.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "Bom dia, Ana! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.\\n\\n2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)\\n   14 dias de atraso (prazo 14/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro\\n   8 dias de atraso (prazo 20/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED])\\n   7 dias de atraso (prazo 21/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nE mais 1 item.\\n\\nSe algum item não procede, responda com o número dele e o motivo (ex.: \\"item 2 não procede\\"): ele fica suspenso até o gestor avaliar."
     },
     {
       "id": "msg-dac575a67358b00e",
@@ -215,7 +215,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "dac575a67358b00e12a4a733f77bbe0e9d222b44699e51358b663307ca808848",
-      "corpo": "Bom dia, Bruno! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Alteração contratual (passo: Assinatura dos sócios)\\n   1 dia de atraso (prazo 27/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "Bom dia, Bruno! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Alteração contratual (passo: Assinatura dos sócios)\\n   1 dia de atraso (prazo 27/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda com o número dele e o motivo (ex.: \\"item 2 não procede\\"): ele fica suspenso até o gestor avaliar."
     },
     {
       "id": "msg-e77576476cf49593",
@@ -231,7 +231,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "e77576476cf495939c6f6b60165975c565fe19cd08f9bfb6663c6984626770ef",
-      "corpo": "Bom dia, Diego! Estes itens precisam da sua atenção hoje:\\n\\n1. Clínica Sorriso Feliz Ltda — Conciliação contábil de outubro\\n   10 dias de atraso (prazo 18/11/2026)\\n   Ação: este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "Bom dia, Diego! Estes itens precisam da sua atenção hoje:\\n\\n1. Clínica Sorriso Feliz Ltda — Conciliação contábil de outubro\\n   10 dias de atraso (prazo 18/11/2026)\\n   Ação: este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.\\n\\nSe algum item não procede, responda com o número dele e o motivo (ex.: \\"item 2 não procede\\"): ele fica suspenso até o gestor avaliar."
     },
     {
       "id": "msg-8fd4c008a4f9e1df",
@@ -247,7 +247,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "8fd4c008a4f9e1df95229e11d5b0a89feb0555f223a70bd2fe325b034a7403f2",
-      "corpo": "Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.\\n\\nSe algum item não procede, responda com o número dele e o motivo (ex.: \\"item 2 não procede\\"): ele fica suspenso até o gestor avaliar."
     },
     {
       "id": "msg-51079d2db92c1501",
@@ -263,7 +263,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "51079d2db92c1501f7e98e79450a045b35c6323c9ff9833aee10390b6afe05fc",
-      "corpo": "Bom dia, Helena! Estes itens precisam da sua atenção hoje:\\n\\n1. Construtora Alicerce Forte Ltda — DCTFWeb de outubro\\n   13 dias de atraso (prazo 15/11/2026)\\n   Ação: 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "Bom dia, Helena! Estes itens precisam da sua atenção hoje:\\n\\n1. Construtora Alicerce Forte Ltda — DCTFWeb de outubro\\n   13 dias de atraso (prazo 15/11/2026)\\n   Ação: 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda com o número dele e o motivo (ex.: \\"item 2 não procede\\"): ele fica suspenso até o gestor avaliar."
     }
   ],
   "nao_cobrados": [
@@ -361,7 +361,7 @@ Bom dia, Ana! Estes itens precisam da sua atenção hoje:
 
 E mais 1 item.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar.
 
 --- Para: Bruno Lima (202) · 1 item · msg-dac575a67358b00e · rascunho ---
 Bom dia, Bruno! Estes itens precisam da sua atenção hoje:
@@ -370,7 +370,7 @@ Bom dia, Bruno! Estes itens precisam da sua atenção hoje:
    1 dia de atraso (prazo 27/11/2026)
    Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar.
 
 --- Para: Diego Rocha (204) · 1 item · msg-e77576476cf49593 · rascunho ---
 Bom dia, Diego! Estes itens precisam da sua atenção hoje:
@@ -379,7 +379,7 @@ Bom dia, Diego! Estes itens precisam da sua atenção hoje:
    10 dias de atraso (prazo 18/11/2026)
    Ação: este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar.
 
 --- Para: Fernanda Alves (210) · 1 item · msg-8fd4c008a4f9e1df · rascunho ---
 Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:
@@ -388,7 +388,7 @@ Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:
    49 dias de atraso (prazo 10/10/2026)
    Ação: atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar.
 
 --- Para: Helena Castro (212) · 1 item · msg-51079d2db92c1501 · rascunho ---
 Bom dia, Helena! Estes itens precisam da sua atenção hoje:
@@ -397,7 +397,7 @@ Bom dia, Helena! Estes itens precisam da sua atenção hoje:
    13 dias de atraso (prazo 15/11/2026)
    Ação: 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar.
 
 == Não cobrados: acompanhamento, órgão público e em validação (3) ==
 - [acompanhada] Oficina Roda Boa ME — Apuração do ICMS de outubro (solicitação 9102)

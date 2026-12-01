@@ -16,6 +16,7 @@ import {
   editar,
   enviarAprovadas,
   listarFila,
+  renderEnvio,
 } from '#src/rodada/index.js';
 import { FileStore, InMemoryStore, type EntradaCadastroTime } from '#src/store/index.js';
 import { SEGREDOS_PLANTADOS, expectSemSegredos } from '../helpers/secret-scan.js';
@@ -42,7 +43,7 @@ const CADASTRO: EntradaCadastroTime[] = [
   { acessorias_user_id: '212', whatsapp: null, lider_id: '210', modo_envio: 'assistido' },
 ];
 
-/** Zappy falso: envio, status, mensagens recebidas e contatos. */
+/** Zappy falso: envio, status (com o contato) e mensagens recebidas. */
 function zappyFalso(recebidas: unknown[] = []) {
   const envios: { url: string; body: string }[] = [];
   const fn: FetchCli = (url, init) => {
@@ -54,9 +55,9 @@ function zappyFalso(recebidas: unknown[] = []) {
     } else if (u.pathname === '/api/messages') {
       corpo = u.searchParams.get('page') === '1' ? { messages: recebidas } : { messages: [] };
     } else if (u.pathname.startsWith('/api/messages/')) {
-      corpo = { status: 'delivered' };
-    } else if (u.pathname.startsWith('/api/contacts/')) {
-      corpo = { number: `55119000002${u.pathname.split('/').pop() ?? ''}` };
+      // O contato fictício são os dois últimos dígitos do número para o qual a mensagem saiu.
+      const envio = envios[Number(u.pathname.split('-').pop()) - 1];
+      corpo = { status: 'delivered', contactId: envio?.url.slice(-2) };
     }
     return Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve(JSON.stringify(corpo)) });
   };
@@ -191,6 +192,34 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
     const conf2 = await rodar(['conferir', '--fotos', recoleta, '--dados', dados, '--data', DATA], z.fn, '2026-11-28T15:31:00Z');
     expect(conf2.stdout).toContain(`já existiam: ${conferencia.length}`);
 
+    // 6. decisão do gestor: aceita um item até uma data e recusa o restante da mensagem
+    const lista1 = await rodar(['discordancia', 'listar', '--dados', dados], z.fn);
+    expect(lista1.stderr).toBe('');
+    expect(lista1.stdout).toContain('Discordo, não é meu');
+    expect(lista1.stdout).toContain(`${msg201?.id ?? ''} item 1`);
+    const abertos = (await store.estado.listar()).filter((e) => e.discordanciaAberta).map((e) => `${e.itemTipo}:${e.itemId}`);
+    const [aceito] = abertos;
+    if (aceito === undefined) throw new Error('sem discordância aberta');
+    const decidir = (...args: string[]) => rodar(['discordancia', ...args, '--dados', dados, '--usuario', 'gestora'], z.fn, '2026-11-28T16:00:00Z');
+    expect((await decidir('aceitar', aceito)).codigo).toBe(SAIDA.argumentos); // sem motivo
+    expect((await decidir('aceitar', 'processo:inexistente', '--motivo', 'x')).codigo).toBe(SAIDA.argumentos);
+    expect((await decidir('recusar', aceito, '--motivo', 'x', '--ate', '2026-12-10')).codigo).toBe(SAIDA.argumentos);
+    expect((await decidir('aceitar', aceito, '--motivo', 'x', '--ate', '2026-11-01')).codigo).toBe(SAIDA.argumentos);
+    const aceite = await decidir('aceitar', aceito, '--motivo', 'responsável trocado', '--ate', '2026-12-10');
+    expect(aceite.stderr).toBe('');
+    expect(aceite.stdout).toContain('até 2026-12-10');
+    expect((await decidir('aceitar', aceito, '--motivo', 'de novo')).codigo).toBe(SAIDA.argumentos);
+    if (abertos.length > 1) {
+      const recusa = await decidir('recusar', '--mensagem', msg201?.id ?? '', '--motivo', 'segue pendente');
+      expect(recusa.stdout).toContain(`voltam à cobrança): ${abertos.length - 1}`);
+    }
+    const estados = await store.estado.listar();
+    expect(estados.some((e) => e.discordanciaAberta)).toBe(false);
+    expect(estados.filter((e) => e.dispensa !== undefined)).toHaveLength(1);
+    expect((await decidir('recusar', aceito, '--motivo', 'reaberto')).codigo).toBe(SAIDA.ok);
+    expect((await decidir('listar', aceito)).codigo).toBe(SAIDA.argumentos); // listar não recebe itens
+    expect((await rodar(['discordancia', 'listar', '--dados', dados], z.fn)).stdout).toBe('Nenhuma discordância aberta ou aceita.\n');
+
     // Auditoria e segurança
     const acoes = new Set((await store.auditoria.listar()).map((a) => a.acao));
     for (const a of ['gerar', 'editar', 'descartar', 'aprovar', 'enviar', 'resposta', 'discordancia_aberta']) expect(acoes.has(a), a).toBe(true);
@@ -277,6 +306,28 @@ describe('enviar (AC 3)', () => {
     expect((await s.outbox.obter('m1'))?.status).toBe('aprovada');
   });
 
+  it('mensagem com item que entrou em discordância depois de gerada não sai', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg({ status: 'aprovada' }));
+    await s.estado.salvar({ itemTipo: 'solicitacao', itemId: '1', vezesCobrado: 1, ultimaCobrancaEm: DATA, discordanciaAberta: true });
+    const base = {
+      store: s,
+      canal: { send: () => Promise.reject(new Error('não deveria enviar')) },
+      cadastro: CADASTRO,
+      agora: () => new Date('2026-11-28T11:00:00Z'),
+      usuario: 'g',
+      confirmar: true,
+    };
+    const r = await enviarAprovadas({ ...base, hoje: DATA });
+    expect(r.comItemSuspenso).toEqual([{ id: 'm1', destinatario: '201', itens: 1 }]);
+    expect(r.enviadas).toEqual([]);
+    expect(renderEnvio(r)).toContain('Com item suspenso por discordância');
+    // Aceita até uma data: segue suspenso até ela, inclusive.
+    await s.estado.salvar({ itemTipo: 'solicitacao', itemId: '1', vezesCobrado: 1, ultimaCobrancaEm: DATA, discordanciaAberta: false, dispensa: { ate: '2026-12-01' } });
+    expect((await enviarAprovadas({ ...base, hoje: '2026-12-01' })).comItemSuspenso).toHaveLength(1);
+    expect((await enviarAprovadas({ ...base, confirmar: false, hoje: '2026-12-02' })).enviadas).toHaveLength(1);
+  });
+
   it('ENVIO-001: envio interrompido fica pendente de verificação e só sai de novo com --liberar', async () => {
     const s = new InMemoryStore();
     await s.outbox.registrar(msg({ status: 'aprovada' }));
@@ -346,7 +397,7 @@ describe('textos da conferência (AC 4)', () => {
     expect(t).not.toContain('Empresa 5');
     expect(t).toContain('E mais 1 item.');
     expect(t).toContain('Obrigado pelo andamento em 2 itens.');
-    expect(t).toContain('me responda aqui explicando o porquê');
+    expect(t).toContain('me responda aqui com o número dele');
     expect(corpoRetorno('Bruno', [item(1)], 0)).toContain('a pendência, não tive retorno e conferi agora: segue igual.');
   });
 

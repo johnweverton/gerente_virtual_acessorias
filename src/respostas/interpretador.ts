@@ -11,6 +11,8 @@ export interface Interpretacao {
   intencao: Intencao;
   /** `YYYY-MM-DD`, só em `nova_data`. */
   novaData?: string;
+  /** Números de item citados na resposta (`item 2`), só em `discorda`. */
+  itens?: number[];
 }
 
 export interface ReplyInterpreter {
@@ -138,11 +140,33 @@ export function extrairData(textoNormalizado: string, hoje: string): string | nu
   return null;
 }
 
+const NUMERO = String.raw`\d{1,3}(?![\d/])`;
+const SEPARADOR = String.raw`\s*(?:,|-|\be\b|\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?`;
+const CITACAO = new RegExp(String.raw`\bite(?:m|ns)\s*(?:n[o.]*\s*|#\s*)?(${NUMERO}(?:${SEPARADOR}${NUMERO})*)`, 'gu');
+const INTERVALO = /(\d+)\s*(?:-|\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?(?=(\d+))/gu;
+const MAIOR_INTERVALO = 50;
+
+/** Números de item citados no texto normalizado: "item 2", "itens 1 e 3", "itens 1 a 4". */
+export function extrairItens(textoNormalizado: string): number[] {
+  const itens = new Set<number>();
+  for (const [, trecho = ''] of textoNormalizado.matchAll(CITACAO)) {
+    for (const n of trecho.match(/\d+/gu) ?? []) itens.add(Number(n));
+    for (const [, de, ate] of trecho.matchAll(INTERVALO)) {
+      const fim = Math.min(Number(ate), Number(de) + MAIOR_INTERVALO);
+      for (let n = Number(de); n <= fim; n++) itens.add(n);
+    }
+  }
+  return [...itens].sort((a, b) => a - b);
+}
+
 export class HeuristicReplyInterpreter implements ReplyInterpreter {
   interpretar(texto: string, hoje: string): Promise<Interpretacao> {
     const t = normalizarTexto(texto);
     if (t === '') return Promise.resolve({ intencao: 'duvida' });
-    if (contemTermo(t, DISCORDA)) return Promise.resolve({ intencao: 'discorda' });
+    if (contemTermo(t, DISCORDA)) {
+      const itens = extrairItens(t);
+      return Promise.resolve(itens.length === 0 ? { intencao: 'discorda' } : { intencao: 'discorda', itens });
+    }
     const negado = /\bnao\s+(?:ja\s+)?(?:resolvi|fiz|enviei|paguei|conclui|finalizei)\b/u.test(t);
     if (!negado && contemTermo(t, JA_RESOLVI_FORTE)) return Promise.resolve({ intencao: 'ja_resolvi' });
     const data = extrairData(t, hoje);

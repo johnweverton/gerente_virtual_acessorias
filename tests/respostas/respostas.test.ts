@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { SAIDA, main, type FetchCli } from '#src/cli/index.js';
 import type { Mensagem } from '#src/domain/index.js';
-import { ZappyChannel, type InboundMessage, type ZappyFetch } from '#src/messaging/index.js';
+import { ZappyChannel, type AlvoResposta, type InboundMessage, type ZappyFetch } from '#src/messaging/index.js';
 import {
   CHAVE_PROCESSADAS,
   HeuristicReplyInterpreter,
   dataSaoPaulo,
+  decisoesContestadas,
   diaUtilAnterior,
+  extrairItens,
   extrairData,
   marcarRespondida,
   processarRespostas,
@@ -77,6 +79,24 @@ describe('HeuristicReplyInterpreter (AC 4)', () => {
     expect(casos.length).toBeGreaterThanOrEqual(25);
   });
 
+  it.each<[string, number[]]>([
+    ['o item 1 ja foi resolvido', [1]],
+    ['itens 1, 2 e 4', [1, 2, 4]],
+    ['itens 1 a 3 nao sao meus', [1, 2, 3]],
+    ['item 2 e item 4', [2, 4]],
+    ['item no 3', [3]],
+    ['item 1 ate 05/12', [1]],
+    ['resolvo em 2 dias', []],
+  ])('extrairItens(%j)', (texto, itens) => {
+    expect(extrairItens(texto)).toEqual(itens);
+  });
+
+  it('só discordância devolve os itens citados', async () => {
+    const h = new HeuristicReplyInterpreter();
+    expect(await h.interpretar('Item 2 não procede', HOJE)).toEqual({ intencao: 'discorda', itens: [2] });
+    expect(await h.interpretar('Item 2 já resolvi', HOJE)).toEqual({ intencao: 'ja_resolvi' });
+  });
+
   it('extrairData ignora datas impossíveis', () => {
     expect(extrairData('dia 31/02', HOJE)).toBeNull();
     expect(extrairData('em 15/12/2027', HOJE)).toBe('2027-12-15');
@@ -126,10 +146,13 @@ const CADASTRO: EntradaCadastroTime[] = [
 
 function fonte(recebidas: InboundMessage[]) {
   const desdes: Date[] = [];
+  const alvos: AlvoResposta[][] = [];
   return {
     desdes,
-    fetchInbound: (since: Date) => {
+    alvos,
+    fetchInbound: (since: Date, pedidos: readonly AlvoResposta[]) => {
       desdes.push(since);
+      alvos.push([...pedidos]);
       return Promise.resolve(recebidas);
     },
   };
@@ -159,6 +182,7 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
     expect(await store.estado.obter('processo', '70')).toMatchObject({ discordanciaAberta: true });
     const aud = await store.auditoria.listar();
     expect(aud.map((a) => a.acao)).toEqual(['resposta', 'discordancia_aberta', 'discordancia_aberta']);
+    expect(aud[1]?.detalhe).toContain('Discordo');
     expect(JSON.stringify(aud)).not.toContain('abc123');
     // Sem cursor: começa no início do dia útil anterior.
     expect(f.desdes[0]?.toISOString()).toBe('2026-11-26T03:00:00.000Z');
@@ -169,9 +193,50 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
     expect(f.desdes[1]?.toISOString()).toBe('2026-11-27T13:00:00.000Z');
   });
 
+  it('consulta só quem recebeu mensagem na janela; sem envio, não lê nada', async () => {
+    const store = new InMemoryStore();
+    const f = fonte([resp('a', '5511900000201', 'ok')]);
+    const agora = () => new Date('2026-11-27T15:00:00Z');
+    await store.outbox.registrar(msg({ id: 'rascunho', chave_idempotencia: 'k-r', status: 'rascunho', enviada_em: null, externa_id: null }));
+    await store.outbox.registrar(msg({ id: 'velha', chave_idempotencia: 'k-v', destinatario: '202', enviada_em: '2026-11-20T10:00:00.000Z' }));
+    const vazio = await processarRespostas({ fonte: f, store, cadastro: CADASTRO, hoje: HOJE, agora });
+    expect(vazio.recebidas).toBe(0);
+    expect(f.desdes).toEqual([]);
+
+    await store.outbox.registrar(msg({ id: 'antes', chave_idempotencia: 'k-a', externa_id: 'z-antes', enviada_em: '2026-11-26T10:00:00.000Z' }));
+    await store.outbox.registrar(msg({ id: 'nova', chave_idempotencia: 'k-n', externa_id: 'z-nova', status: 'respondida' }));
+    await processarRespostas({ fonte: f, store, cadastro: CADASTRO, hoje: HOJE, agora });
+    expect(f.alvos[0]).toEqual([{ externaId: 'z-nova', numero: '5511900000201' }]);
+  });
+
+  it.each<[string, string[], number]>([
+    ['Não concordo, o item 2 já foi resolvido', ['processo:70'], 0],
+    ['Itens 1 e 2 não procedem, discordo', ['solicitacao:9101', 'processo:70'], 0],
+    ['Discordo do item 7', [], 1],
+  ])('discordância por item: %j', async (texto, suspensos, semItem) => {
+    const store = new InMemoryStore();
+    await store.outbox.registrar(msg());
+    const r = await processarRespostas({
+      fonte: fonte([resp('r1', '5511900000201', texto)]),
+      store,
+      cadastro: CADASTRO,
+      hoje: HOJE,
+      agora: () => new Date('2026-11-27T15:00:00Z'),
+    });
+    expect((await store.estado.listar()).filter((e) => e.discordanciaAberta).map((e) => `${e.itemTipo}:${e.itemId}`)).toEqual(suspensos);
+    expect(r.discordanciasSemItem).toBe(semItem);
+  });
+
+  it('número de item só vale para os itens numerados (4); sem número, valem todos', () => {
+    const m = msg({ decisao_ids: [1, 2, 3, 4, 5].map((n) => `run-1:processo:${n}`) });
+    expect(decisoesContestadas(m, [4, 5])).toEqual(['run-1:processo:4']);
+    expect(decisoesContestadas(m, undefined)).toHaveLength(5);
+  });
+
   it('sem cadastro e sem vínculo vão só para a auditoria', async () => {
     const store = new InMemoryStore();
     await store.outbox.registrar(msg({ destinatario: '202', enviada_em: '2026-11-20T10:00:00.000Z' }));
+    await store.outbox.registrar(msg({ id: 'm2', chave_idempotencia: 'k2', status: 'enviada', enviada_em: '2026-11-27T14:00:00.000Z' }));
     const r = await processarRespostas({
       fonte: fonte([resp('a', '5599999999999', 'oi'), resp('b', '5511900000202', 'ok')]),
       store,
@@ -180,7 +245,9 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
       agora: () => new Date('2026-11-27T15:00:00Z'),
     });
     expect(r).toMatchObject({ novas: 2, semCadastro: 1, semVinculo: 1 });
-    expect((await store.auditoria.listar()).map((a) => a.acao)).toEqual(['resposta_sem_cadastro', 'resposta_sem_vinculo']);
+    const aud = await store.auditoria.listar();
+    expect(aud.map((a) => a.acao)).toEqual(['resposta_sem_vinculo']);
+    expect(JSON.stringify(aud)).not.toContain('5599999999999');
     expect(renderRespostas(r)).toContain('De números fora do cadastro do time: 1');
   });
 
@@ -200,24 +267,23 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
   });
 });
 
-describe('ZappyChannel.fetchInbound (AC 1)', () => {
+describe('ZappyChannel.fetchInbound (AC 1; Story 2.11)', () => {
   const BASE = 'https://api-exemplo.zapcontabil.chat';
-  function fetchZappy(paginas: unknown[][], contatos: Record<string, unknown>) {
+  function fetchZappy(paginas: unknown[][], rotas: Record<string, unknown>) {
     const urls: string[] = [];
     const fn: ZappyFetch = (url) => {
       urls.push(url);
       const u = new URL(url);
-      let corpo: unknown = [];
-      if (u.pathname === '/api/messages') corpo = paginas[Number(u.searchParams.get('page')) - 1] ?? [];
-      const contato = /^\/api\/contacts\/(.+)$/.exec(u.pathname)?.[1];
-      if (contato !== undefined) corpo = contatos[contato] ?? {};
+      const corpo = u.pathname === '/api/messages' ? (paginas[Number(u.searchParams.get('page')) - 1] ?? []) : (rotas[u.pathname] ?? {});
       return Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve(JSON.stringify(corpo)) });
     };
     return { fn, urls };
   }
+  const canal = (fn: ZappyFetch) => new ZappyChannel({ baseUrl: BASE, apiKey: 'zk-teste-123', fetch: fn });
+  const desde = new Date('2026-11-27T00:00:00-03:00');
 
-  it('pagina, filtra fromMe, busca o número do contato uma vez e mascara o texto', async () => {
-    const m = (id: number, fromMe: boolean, contactId: number, createdAt = '2026-11-27T13:00:00.000Z') => ({
+  it('lê só o contato do atendimento enviado, descarta outros contatos e mascara o texto', async () => {
+    const m = (id: number, fromMe: boolean, contactId: number | null, createdAt = '2026-11-27T13:00:00.000Z') => ({
       id,
       fromMe,
       contactId,
@@ -226,18 +292,27 @@ describe('ZappyChannel.fetchInbound (AC 1)', () => {
       quotedMsgId: id === 3 ? 'z1' : null,
     });
     const f = fetchZappy(
-      [[m(1, true, 10), m(2, false, 10), m(3, false, 10)], [m(4, false, 11, '2026-11-25T00:00:00.000Z'), m(5, false, 12)]],
-      { '10': { id: 10, number: '+55 11 90000-0201' }, '11': { contact: { number: '5511900000202' } }, '12': {} },
+      [[m(1, true, null), m(2, false, 10), m(3, false, 10)], [m(4, false, 10, '2026-11-25T00:00:00.000Z'), m(5, false, 99)]],
+      { '/api/messages/z1': { id: 'z1', contactId: null, ticketId: 500 }, '/api/tickets/500': { id: 500, contactId: 10 } },
     );
-    const canal = new ZappyChannel({ baseUrl: BASE, apiKey: 'zk-teste-123', fetch: f.fn });
-    const r = await canal.fetchInbound(new Date('2026-11-27T00:00:00-03:00'), { tamanhoPagina: 3 });
+    const alvo = { externaId: 'z1', numero: '5511900000201' };
+    const r = await canal(f.fn).fetchInbound(desde, [alvo, alvo], { tamanhoPagina: 3 });
     expect(r).toEqual([
       { externaId: '2', de: '5511900000201', texto: 'resposta 2 senha: [REDACTED]', recebidaEm: '2026-11-27T13:00:00.000Z', respostaA: null },
       { externaId: '3', de: '5511900000201', texto: 'resposta 3 senha: [REDACTED]', recebidaEm: '2026-11-27T13:00:00.000Z', respostaA: 'z1' },
     ]);
-    expect(f.urls.filter((u) => u.includes('/api/contacts/10'))).toHaveLength(1);
-    expect(f.urls[0]).toBe(`${BASE}/api/messages?dateFrom=2026-11-26&page=1&pageSize=3`);
-    expect(f.urls.some((u) => u.includes('page=3'))).toBe(false);
+    const listagens = f.urls.filter((u) => u.includes('/api/messages?'));
+    expect(listagens[0]).toBe(`${BASE}/api/messages?contactId=10&dateFrom=2026-11-26&page=1&pageSize=3`);
+    expect(listagens).toHaveLength(2);
+    expect(f.urls.some((u) => u.includes('/api/contacts'))).toBe(false);
+  });
+
+  it('sem alvos não chama a API; sem contato identificável falha sem listar', async () => {
+    const f = fetchZappy([], { '/api/messages/z1': { id: 'z1' } });
+    expect(await canal(f.fn).fetchInbound(desde, [])).toEqual([]);
+    expect(f.urls).toEqual([]);
+    await expect(canal(f.fn).fetchInbound(desde, [{ externaId: 'z1', numero: '5511900000201' }])).rejects.toThrow('contato');
+    expect(f.urls.some((u) => u.includes('/api/messages?'))).toBe(false);
   });
 });
 
@@ -264,7 +339,7 @@ describe('CLI respostas (AC 6)', () => {
         ? u.searchParams.get('page') === '1'
           ? [{ id: 7, fromMe: false, contactId: 1, body: 'Ok, vou resolver', createdAt: '2026-11-27T14:00:00.000Z' }]
           : []
-        : { number: '5511900000201' };
+        : { contactId: 1 };
     return Promise.resolve({ status: 200, ok: true, text: () => Promise.resolve(JSON.stringify(corpo)) });
   };
 

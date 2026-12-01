@@ -1,16 +1,18 @@
 /**
- * Processamento das respostas do time (Story 2.5 AC 1 a 5, FR-14, FR-15 parcial, FR-26).
+ * Processamento das respostas do time (Story 2.5 AC 1 a 5; Story 2.11; FR-14, FR-15 parcial, FR-26).
  *
+ * Só são consultadas as conversas de quem recebeu mensagem no dia ou no dia útil anterior.
  * Para cada mensagem recebida ainda não processada:
- * 1. identifica o colaborador pelo número (cadastro do time, 2.3 AC 8);
- * 2. vincula à mensagem `enviada|entregue|lida` mais recente para ele, enviada hoje ou no dia útil anterior;
+ * 1. identifica o colaborador pelo número (cadastro do time, 2.3 AC 8); fora do cadastro, só conta;
+ * 2. vincula à mensagem enviada mais recente para ele, de hoje ou do dia útil anterior;
  * 3. interpreta a intenção; a mensagem vinculada passa a `respondida`;
- * 4. com `discorda`, marca `discordanciaAberta` nos itens da mensagem (a decisão do gestor é do Épico 3);
- * 5. registra tudo na auditoria (texto mascarado pelo Store).
+ * 4. com `discorda`, marca `discordanciaAberta` nos itens citados pelo número; sem número, em
+ *    todos os itens da mensagem. Número que não existe na mensagem não suspende nada;
+ * 5. registra na auditoria (texto mascarado pelo Store).
  * Idempotência: os IDs já processados ficam no `kv` do Store.
  */
 import type { Mensagem, StatusMensagem } from '#src/domain/index.js';
-import { transicionar, type InboundMessage } from '#src/messaging/index.js';
+import { MAX_ITENS_PADRAO, transicionar, type AlvoResposta, type InboundMessage } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { itemDaDecisao, normalizarWhatsappBr, type EntradaCadastroTime, type Store } from '#src/store/index.js';
 import { HeuristicReplyInterpreter, type Intencao, type ReplyInterpreter } from './interpretador.js';
@@ -20,7 +22,7 @@ export const CHAVE_CURSOR = 'respostas:cursor';
 const LIMITE_MEMORIA = 2000;
 
 export interface FonteRespostas {
-  fetchInbound(since: Date): Promise<InboundMessage[]>;
+  fetchInbound(since: Date, alvos: readonly AlvoResposta[]): Promise<InboundMessage[]>;
 }
 
 export interface OpcoesProcessar {
@@ -43,9 +45,12 @@ export interface ResultadoRespostas {
   semVinculo: number;
   semCadastro: number;
   discordanciasAbertas: number;
+  /** Discordâncias que citaram só números inexistentes na mensagem: nada foi suspenso. */
+  discordanciasSemItem: number;
 }
 
-const ENVIADAS: readonly StatusMensagem[] = ['enviada', 'entregue', 'lida'];
+/** Uma segunda resposta à mesma mensagem (`respondida`) também se vincula. */
+const VINCULAVEIS: readonly StatusMensagem[] = ['enviada', 'entregue', 'lida', 'respondida'];
 const CAMINHO_ATE_RESPONDIDA: readonly StatusMensagem[] = ['enviada', 'entregue', 'lida', 'respondida'];
 
 function somarDias(data: string, dias: number): string {
@@ -75,6 +80,28 @@ export function marcarRespondida(m: Mensagem): Mensagem {
   return atual;
 }
 
+/** Uma conversa por pessoa: a mensagem enviada mais recente dentro da janela de vínculo. */
+export function alvosDeResposta(mensagens: readonly Mensagem[], cadastro: readonly EntradaCadastroTime[], aPartirDe: string): AlvoResposta[] {
+  const numeros = new Map(cadastro.map((e) => [e.acessorias_user_id, e.whatsapp]));
+  const porPessoa = new Map<string, AlvoResposta>();
+  const recentes = [...mensagens].sort((a, b) => (b.enviada_em ?? '').localeCompare(a.enviada_em ?? ''));
+  for (const m of recentes) {
+    const numero = numeros.get(m.destinatario);
+    if (porPessoa.has(m.destinatario) || numero === null || numero === undefined) continue;
+    if (m.externa_id === null || m.enviada_em === null || !VINCULAVEIS.includes(m.status)) continue;
+    if (dataSaoPaulo(m.enviada_em) < aPartirDe) continue;
+    porPessoa.set(m.destinatario, { externaId: m.externa_id, numero });
+  }
+  return [...porPessoa.values()];
+}
+
+/** Decisões contestadas: as citadas pelo número mostrado na mensagem ou, sem número, todas. */
+export function decisoesContestadas(m: Mensagem, itens: readonly number[] | undefined): string[] {
+  if (itens === undefined) return [...m.decisao_ids];
+  const numerados = m.decisao_ids.slice(0, MAX_ITENS_PADRAO);
+  return itens.flatMap((n) => numerados[n - 1] ?? []);
+}
+
 export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoRespostas> {
   const mask = o.mask ?? maskPadrao;
   const interpretador = o.interpretador ?? new HeuristicReplyInterpreter();
@@ -86,7 +113,9 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
   const porNumero = new Map<string, EntradaCadastroTime>();
   for (const e of o.cadastro) if (e.whatsapp !== null) porNumero.set(e.whatsapp, e);
 
-  const recebidas = await o.fonte.fetchInbound(desde);
+  const diaDesde = dataSaoPaulo(desde.toISOString());
+  const alvos = alvosDeResposta(await o.store.outbox.listar(), o.cadastro, diaUtilAnterior(diaDesde < o.hoje ? diaDesde : o.hoje));
+  const recebidas = alvos.length === 0 ? [] : await o.fonte.fetchInbound(desde, alvos);
   const resultado: ResultadoRespostas = {
     recebidas: recebidas.length,
     novas: 0,
@@ -94,6 +123,7 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
     semVinculo: 0,
     semCadastro: 0,
     discordanciasAbertas: 0,
+    discordanciasSemItem: 0,
   };
   const em = o.agora().toISOString();
   let ultima = desde.toISOString();
@@ -105,16 +135,16 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
     const numero = normalizarWhatsappBr(r.de);
     const pessoa = numero === null ? undefined : porNumero.get(numero);
     if (pessoa === undefined) {
+      // Terceiros: só a contagem. O texto nunca é gravado (Story 2.11).
       resultado.semCadastro++;
-      await o.store.auditoria.registrar({ em, quem: 'agente', acao: 'resposta_sem_cadastro', detalhe: mask(r.texto) });
       processadas.add(r.externaId);
       continue;
     }
-    const { intencao, novaData } = await interpretador.interpretar(r.texto, o.hoje);
+    const { intencao, novaData, itens } = await interpretador.interpretar(r.texto, o.hoje);
     resultado.porIntencao[intencao]++;
     const diaResposta = dataSaoPaulo(r.recebidaEm);
     const candidatas = (await o.store.outbox.listar())
-      .filter((m) => m.destinatario === pessoa.acessorias_user_id && ENVIADAS.includes(m.status) && m.enviada_em !== null)
+      .filter((m) => m.destinatario === pessoa.acessorias_user_id && VINCULAVEIS.includes(m.status) && m.enviada_em !== null)
       .filter((m) => {
         const dia = dataSaoPaulo(m.enviada_em ?? '');
         return (dia === diaResposta || dia === diaUtilAnterior(diaResposta)) && (m.enviada_em ?? '') <= r.recebidaEm;
@@ -131,7 +161,12 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
     await o.store.outbox.salvar(marcarRespondida(mensagem));
     await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'resposta', mensagemId: mensagem.id, detalhe });
     if (intencao === 'discorda') {
-      for (const d of mensagem.decisao_ids) {
+      const contestadas = decisoesContestadas(mensagem, itens);
+      if (itens !== undefined && contestadas.length === 0) {
+        resultado.discordanciasSemItem++;
+        await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'discordancia_sem_item', mensagemId: mensagem.id, detalhe });
+      }
+      for (const d of contestadas) {
         const item = itemDaDecisao(d);
         if (item === null) continue;
         const atual = (await o.store.estado.obter(item.itemTipo, item.itemId)) ?? {
@@ -142,7 +177,7 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
         };
         if (!atual.discordanciaAberta) resultado.discordanciasAbertas++;
         await o.store.estado.salvar({ ...atual, discordanciaAberta: true });
-        await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'discordancia_aberta', mensagemId: mensagem.id, ...item });
+        await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'discordancia_aberta', mensagemId: mensagem.id, detalhe, ...item });
       }
     }
     processadas.add(r.externaId);
@@ -160,6 +195,8 @@ export function renderRespostas(r: ResultadoRespostas): string {
     `Sem vínculo com mensagem enviada: ${r.semVinculo}`,
     `De números fora do cadastro do time: ${r.semCadastro}`,
     `Discordâncias abertas agora: ${r.discordanciasAbertas}`,
+    ...(r.discordanciasSemItem > 0 ? [`Discordâncias com número de item inexistente (nada suspenso; ver auditoria): ${r.discordanciasSemItem}`] : []),
+    ...(r.discordanciasAbertas > 0 ? ['Decida com "gerente-virtual discordancia listar --dados <pasta>".'] : []),
   ];
   return `${linhas.join('\n')}\n`;
 }

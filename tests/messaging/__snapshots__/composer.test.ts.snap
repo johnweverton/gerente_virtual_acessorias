@@ -7,7 +7,7 @@ exports[`compositor por pessoa (AC 7) > 1 item (snapshot) 1`] = `
    8 dias de atraso (prazo 20/11/2026)
    Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar."
 `;
 
 exports[`compositor por pessoa (AC 7) > 4 itens (snapshot), sem "e mais" 1`] = `
@@ -29,7 +29,7 @@ exports[`compositor por pessoa (AC 7) > 4 itens (snapshot), sem "e mais" 1`] = `
    Sem prazo definido
    Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar."
 `;
 
 exports[`compositor por pessoa (AC 7) > 7 itens (snapshot): mostra 4 e "E mais 3 itens." 1`] = `
@@ -53,5 +53,5 @@ exports[`compositor por pessoa (AC 7) > 7 itens (snapshot): mostra 4 e "E mais 3
 
 E mais 3 itens.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar."
 `;

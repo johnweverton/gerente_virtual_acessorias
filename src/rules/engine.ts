@@ -18,7 +18,7 @@ import { HeuristicCommentClassifier } from './classifier.js';
 import { diasEntre, exigirHoje, parteData } from './dias.js';
 import { avaliarElegibilidade, type MotivoElegibilidade } from './eligibility.js';
 import { EstadoMotor, regraVersaoId } from './schema.js';
-import type { ClassificacaoComentarios, CommentClassifier, EstadoItem, Regras } from './types.js';
+import { itemSuspenso, type ClassificacaoComentarios, type CommentClassifier, type EstadoItem, type Regras } from './types.js';
 
 /** Ação por situação (Arq §4.2). */
 export const ACOES: Readonly<Record<Situacao, string>> = {
@@ -120,7 +120,14 @@ function avaliarItem(
       : datas.some((d) => d > (estado.ultimaCobrancaEm ?? ''));
 
   const motivos = new Map<Situacao, string>();
-  if (estado.discordanciaAberta) motivos.set('em_validacao', 'discordância aberta; gestor decide');
+  if (itemSuspenso(estado, ctx.hoje)) {
+    motivos.set(
+      'em_validacao',
+      estado.discordanciaAberta
+        ? 'discordância aberta; gestor decide'
+        : `discordância aceita pelo gestor; sem cobrança ${estado.dispensa?.ate ? `até ${estado.dispensa.ate}` : 'até ser reaberta'}`,
+    );
+  }
   if (estado.vezesCobrado >= K && !houveMovimento) {
     motivos.set(
       'sem_retorno',

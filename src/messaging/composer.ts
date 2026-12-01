@@ -159,7 +159,7 @@ function montarCorpo(nome: string, itens: readonly ItemComposto[], maxItens: num
     linhas.push('');
   });
   if (resto > 0) linhas.push(`E mais ${plural(resto, 'item', 'itens')}.`, '');
-  linhas.push('Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.');
+  linhas.push('Se algum item não procede, responda com o número dele e o motivo (ex.: "item 2 não procede"): ele fica suspenso até o gestor avaliar.');
   return linhas.join('\n');
 }
 

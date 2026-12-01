@@ -6,7 +6,8 @@
  */
 import type { Mensagem, StatusMensagem } from '#src/domain/index.js';
 import { transicionar, type OutboundMessage, type SendResult } from '#src/messaging/index.js';
-import { aplicarEnvio, type EntradaCadastroTime, type Store } from '#src/store/index.js';
+import { itemSuspenso } from '#src/rules/index.js';
+import { aplicarEnvio, itemDaDecisao, type EntradaCadastroTime, type Store } from '#src/store/index.js';
 
 export interface CanalEnvio {
   send(msg: OutboundMessage): Promise<SendResult>;
@@ -34,6 +35,8 @@ export interface ResultadoEnviar {
   enviadas: { id: string; destinatario: string }[];
   falhas: { id: string; destinatario: string; motivo: string; erro: string }[];
   semNumero: { id: string; destinatario: string }[];
+  /** Mensagens com item que entrou em discordância depois de geradas: não saem. */
+  comItemSuspenso: { id: string; destinatario: string; itens: number }[];
   /** Envio interrompido no meio (o processo caiu): pode ter saído. Conferir no Zappy antes de liberar. */
   pendentes: { id: string; destinatario: string }[];
   statusAtualizados: number;
@@ -42,7 +45,7 @@ export interface ResultadoEnviar {
 export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar> {
   const numeros = new Map(o.cadastro.map((e) => [e.acessorias_user_id, e]));
   const aprovadas = (await o.store.outbox.listar()).filter((m) => m.status === 'aprovada');
-  const r: ResultadoEnviar = { confirmado: o.confirmar, enviadas: [], falhas: [], semNumero: [], pendentes: [], statusAtualizados: 0 };
+  const r: ResultadoEnviar = { confirmado: o.confirmar, enviadas: [], falhas: [], semNumero: [], comItemSuspenso: [], pendentes: [], statusAtualizados: 0 };
   for (const id of o.liberar ?? []) {
     await o.store.kv.salvar(chaveEnviando(id), false);
     await o.store.auditoria.registrar({ em: o.agora().toISOString(), quem: o.usuario, acao: 'liberar_envio', mensagemId: id });
@@ -55,6 +58,11 @@ export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar>
     }
     if ((await o.store.kv.obter(chaveEnviando(m.id))) === true) {
       r.pendentes.push({ id: m.id, destinatario: m.destinatario });
+      continue;
+    }
+    const suspensos = await contarSuspensos(o.store, m, o.hoje);
+    if (suspensos > 0) {
+      r.comItemSuspenso.push({ id: m.id, destinatario: m.destinatario, itens: suspensos });
       continue;
     }
     if (!o.confirmar) {
@@ -86,6 +94,16 @@ export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar>
   }
   if (o.confirmar) r.statusAtualizados = await atualizarStatusEntrega(o.store, o.canal);
   return r;
+}
+
+async function contarSuspensos(store: Store, m: Mensagem, hoje: string): Promise<number> {
+  let n = 0;
+  for (const d of m.decisao_ids) {
+    const item = itemDaDecisao(d);
+    const estado = item === null ? undefined : await store.estado.obter(item.itemTipo, item.itemId);
+    if (estado !== undefined && itemSuspenso(estado, hoje)) n++;
+  }
+  return n;
 }
 
 const ORDEM: readonly StatusMensagem[] = ['enviada', 'entregue', 'lida'];
@@ -130,6 +148,13 @@ export function renderEnvio(r: ResultadoEnviar): string {
   if (r.falhas.length > 0) l.push(`Falhas: ${r.falhas.length}`, ...r.falhas.map((f) => `  ${f.id} → ${f.destinatario}: ${f.motivo} — ${f.erro}`));
   if (r.semNumero.length > 0) {
     l.push(`Sem WhatsApp ou em modo sombra no cadastro (não enviadas): ${r.semNumero.length}`, ...r.semNumero.map((s) => `  ${s.id} → ${s.destinatario}`));
+  }
+  if (r.comItemSuspenso.length > 0) {
+    l.push(
+      `Com item suspenso por discordância (não enviadas): ${r.comItemSuspenso.length}`,
+      ...r.comItemSuspenso.map((s) => `  ${s.id} → ${s.destinatario} (${s.itens} suspenso(s))`),
+      '  Descarte com "fila descartar <id>" e gere de novo com "cobrar".',
+    );
   }
   if (r.pendentes.length > 0) {
     l.push(
