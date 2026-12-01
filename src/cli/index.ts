@@ -88,8 +88,9 @@ Comando respostas:
   Lê no Zappy só as conversas de quem recebeu mensagem do agente hoje ou no dia útil
   anterior (desde o último processamento, ou desde --data), vincula à mensagem enviada,
   interpreta a intenção (concorda, discorda, ja_resolvi, nova_data, duvida) e atualiza a
-  fila e o estado. "Discordo do item 2" suspende só o item 2; discordância sem número
-  suspende todos os itens da mensagem.
+  fila e o estado. "Discordo do item 2" ou "item 2 já resolvi" suspende só o item 2;
+  discordância sem número suspende todos. A mensagem citada no WhatsApp tem prioridade;
+  resposta a aviso ou devolutiva não suspende nada e aparece em "discordancia listar".
 
 Comando discordancia (decisão do gestor):
   "listar" mostra os itens suspensos e o argumento da pessoa; "aceitar" tira o item da

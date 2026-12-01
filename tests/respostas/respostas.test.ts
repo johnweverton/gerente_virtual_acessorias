@@ -6,6 +6,7 @@ import { SAIDA, main, type FetchCli } from '#src/cli/index.js';
 import type { Mensagem } from '#src/domain/index.js';
 import { ZappyChannel, type AlvoResposta, type InboundMessage, type ZappyFetch } from '#src/messaging/index.js';
 import {
+  CHAVE_CURSOR,
   CHAVE_PROCESSADAS,
   HeuristicReplyInterpreter,
   dataSaoPaulo,
@@ -18,6 +19,7 @@ import {
   renderRespostas,
   type Intencao,
 } from '#src/respostas/index.js';
+import { listarRespostasSemEfeito, renderDiscordancias } from '#src/rodada/index.js';
 import { FileStore, InMemoryStore, type EntradaCadastroTime } from '#src/store/index.js';
 
 const temporarios: string[] = [];
@@ -94,7 +96,34 @@ describe('HeuristicReplyInterpreter (AC 4)', () => {
   it('só discordância devolve os itens citados', async () => {
     const h = new HeuristicReplyInterpreter();
     expect(await h.interpretar('Item 2 não procede', HOJE)).toEqual({ intencao: 'discorda', itens: [2] });
-    expect(await h.interpretar('Item 2 já resolvi', HOJE)).toEqual({ intencao: 'ja_resolvi' });
+    expect(await h.interpretar('Já resolvi', HOJE)).toEqual({ intencao: 'ja_resolvi' });
+  });
+
+  it.each<[string, number[] | undefined]>([
+    ['itens 1 e 2 não procedem', [1, 2]],
+    ['itens 1,2 não procedem', [1, 2]],
+    ['Esses não procedem', undefined],
+    ['item 1 já foi resolvido', [1]],
+    ['Item 2 já resolvi', [2]],
+    ['2 não procede', [2]],
+    ['o 2 e o 3 não procedem', [2, 3]],
+    ['discordo do 3', [3]],
+    ['o primeiro item não procede', [1]],
+    ['o segundo não procede', [2]],
+    ['2º item não procede', [2]],
+    ['item um não procede', [1]],
+    ['item 2 - 3 pendências não procedem', [2]],
+    ['itens 1-3 não procedem', [1, 2, 3]],
+    ['não procede, já fiz há 2 dias', undefined],
+    ['os itens 1 e 3 já foram resolvidos', [1, 3]],
+    ['itens 1 e 2 já concluídos', [1, 2]],
+  ])('QA: %j → discorda', async (texto, itens) => {
+    const r = await new HeuristicReplyInterpreter().interpretar(texto, HOJE);
+    expect(r).toEqual(itens === undefined ? { intencao: 'discorda' } : { intencao: 'discorda', itens });
+  });
+
+  it.each(['o item 2 está pronto?', 'o item 2 já foi feito?'])('QA: pergunta %j não suspende', async (texto) => {
+    expect((await new HeuristicReplyInterpreter().interpretar(texto, HOJE)).intencao).toBe('duvida');
   });
 
   it('extrairData ignora datas impossíveis', () => {
@@ -227,23 +256,51 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
     expect(r.discordanciasSemItem).toBe(semItem);
   });
 
-  it.each<[string, string, boolean]>([
-    ['ok, obrigado', 'devolutiva', false],
-    ['discordo', 'devolutiva', false],
-    ['discordo do item 1', 'm1', true],
-  ])('resposta depois de uma devolutiva: %j vincula a %s', async (texto, vinculada, suspende) => {
+  const devolutiva = () =>
+    msg({ id: 'devolutiva', chave_idempotencia: 'kd', externa_id: 'zd', template: 'devolutiva', decisao_ids: [], enviada_em: '2026-11-27T12:00:00.000Z' });
+
+  it.each<[string, string | null, string, string[]]>([
+    ['discordo do item 1', null, 'devolutiva', []],
+    ['discordo do item 1', 'zd', 'devolutiva', []],
+    ['discordo do item 1', 'z1', 'm1', ['9101']],
+    ['ok, obrigado', null, 'devolutiva', []],
+  ])('depois de uma devolutiva: %j citando %s vincula a %s', async (texto, citada, vinculada, suspensos) => {
     const store = new InMemoryStore();
     await store.outbox.registrar(msg());
-    await store.outbox.registrar(msg({ id: 'devolutiva', chave_idempotencia: 'kd', template: 'devolutiva', decisao_ids: [], enviada_em: '2026-11-27T12:00:00.000Z' }));
-    await processarRespostas({
-      fonte: fonte([resp('r1', '5511900000201', texto)]),
+    await store.outbox.registrar(devolutiva());
+    const r = await processarRespostas({
+      fonte: fonte([{ ...resp('r1', '5511900000201', texto), respostaA: citada }]),
       store,
       cadastro: CADASTRO,
       hoje: HOJE,
       agora: () => new Date('2026-11-27T15:00:00Z'),
     });
     expect((await store.outbox.obter(vinculada))?.status).toBe('respondida');
-    expect((await store.estado.listar()).some((e) => e.discordanciaAberta)).toBe(suspende);
+    expect((await store.estado.listar()).filter((e) => e.discordanciaAberta).map((e) => e.itemId)).toEqual(suspensos);
+    expect(r.discordanciasSemItem).toBe(0);
+    const semEfeito = await listarRespostasSemEfeito(store);
+    expect(semEfeito.map((x) => x.mensagemId)).toEqual(vinculada === 'devolutiva' ? ['devolutiva'] : []);
+    if (semEfeito.length > 0) expect(renderDiscordancias([], semEfeito)).toContain(texto);
+  });
+
+  it('conversa não localizada não impede as demais nem avança o cursor', async () => {
+    const store = new InMemoryStore();
+    await store.outbox.registrar(msg());
+    const r = await processarRespostas({
+      fonte: {
+        fetchInbound: (_desde, alvos, opcoes) => {
+          for (const a of alvos) opcoes?.aoFalhar?.(a);
+          return Promise.resolve([]);
+        },
+      },
+      store,
+      cadastro: CADASTRO,
+      hoje: HOJE,
+      agora: () => new Date('2026-11-27T15:00:00Z'),
+    });
+    expect(r.alvosComFalha).toBe(1);
+    expect(await store.kv.obter(CHAVE_CURSOR)).toBeUndefined();
+    expect(renderRespostas(r)).toContain('Conversas não localizadas');
   });
 
   it('número de item só vale para os itens numerados (4); sem número, valem todos', () => {
@@ -327,6 +384,27 @@ describe('ZappyChannel.fetchInbound (AC 1; Story 2.11)', () => {
     expect(listagens[0]).toBe(`${BASE}/api/messages?contactId=10&dateFrom=2026-11-26&page=1&pageSize=3`);
     expect(listagens).toHaveLength(2);
     expect(f.urls.some((u) => u.includes('/api/contacts'))).toBe(false);
+  });
+
+  it('com aoFalhar, pula o alvo não localizado e lê os demais; erro de credencial segue fatal', async () => {
+    const urls: string[] = [];
+    const comStatus = (ruim: number): ZappyFetch => (url) => {
+      urls.push(url);
+      const p = new URL(url).pathname;
+      const falha = p === '/api/messages/z-ruim';
+      const corpo = p === '/api/messages' ? [] : { contactId: 10 };
+      return Promise.resolve({ status: falha ? ruim : 200, ok: !falha, text: () => Promise.resolve(JSON.stringify(corpo)) });
+    };
+    const alvos = [
+      { externaId: 'z-ruim', numero: '5511900000201' },
+      { externaId: 'z-bom', numero: '5511900000202' },
+    ];
+    const falhas: string[] = [];
+    const aoFalhar = (a: AlvoResposta) => falhas.push(a.externaId);
+    await canal(comStatus(404)).fetchInbound(desde, alvos, { aoFalhar });
+    expect(falhas).toEqual(['z-ruim']);
+    expect(urls.some((u) => u.includes('contactId=10'))).toBe(true);
+    await expect(canal(comStatus(401)).fetchInbound(desde, alvos, { aoFalhar })).rejects.toThrow('ZAPPY_API_KEY');
   });
 
   it('sem alvos não chama a API; sem contato identificável falha sem listar', async () => {

@@ -11,6 +11,32 @@ import { FilaError } from './fila.js';
 
 export type Veredito = 'aceitar' | 'recusar';
 
+const MAX_RESPOSTAS = 10;
+
+/** Resposta que não suspendeu nada e o gestor precisa ler. */
+export interface RespostaSemEfeito {
+  quem: string;
+  em: string;
+  mensagemId: string;
+  /** Tipo da mensagem respondida (`aviso_lider`, `devolutiva`...). */
+  tipo: string;
+  texto: string;
+}
+
+/** Respostas mais recentes a mensagens sem itens e discordâncias com número inexistente. */
+export async function listarRespostasSemEfeito(store: Store): Promise<RespostaSemEfeito[]> {
+  const mensagens = new Map((await store.outbox.listar()).map((m) => [m.id, m]));
+  return (await store.auditoria.listar())
+    .flatMap((e): RespostaSemEfeito[] => {
+      const m = mensagens.get(e.mensagemId ?? '');
+      if (m === undefined) return [];
+      const semItens = e.acao === 'resposta' && m.decisao_ids.length === 0;
+      if (!semItens && e.acao !== 'discordancia_sem_item') return [];
+      return [{ quem: e.quem, em: e.em, mensagemId: m.id, tipo: m.template ?? 'cobranca', texto: e.detalhe ?? '' }];
+    })
+    .slice(-MAX_RESPOSTAS);
+}
+
 export interface Discordancia {
   /** `tipo:id`, usado nos comandos. */
   item: string;
@@ -112,8 +138,12 @@ export async function decidirDiscordancias(o: OpcoesDecidir): Promise<string[]> 
   return [...alvos];
 }
 
-export function renderDiscordancias(lista: readonly Discordancia[]): string {
-  if (lista.length === 0) return 'Nenhuma discordância aberta ou aceita.\n';
+export function renderDiscordancias(lista: readonly Discordancia[], respostas: readonly RespostaSemEfeito[] = []): string {
+  const semEfeito =
+    respostas.length === 0
+      ? []
+      : ['Respostas que não suspenderam nada:', ...respostas.flatMap((r) => [`  ${r.quem} · ${r.tipo} · ${r.mensagemId}`, `      ${r.texto}`])];
+  if (lista.length === 0) return `${['Nenhuma discordância aberta ou aceita.', ...semEfeito].join('\n')}\n`;
   const l = [`Discordâncias: ${lista.filter((d) => d.situacao === 'aberta').length} aberta(s), ${lista.filter((d) => d.situacao === 'aceita').length} aceita(s)`];
   for (const d of lista) {
     const estado = d.situacao === 'aberta' ? 'aberta' : `aceita ${d.ate === null ? 'até ser reaberta' : `até ${d.ate}`}`;
@@ -122,5 +152,5 @@ export function renderDiscordancias(lista: readonly Discordancia[]): string {
     if (d.argumento !== null) l.push(`      ${d.argumento}`);
   }
   l.push('Decida com "discordancia aceitar|recusar <tipo:id...> | --mensagem <id>" e --motivo "<texto>".');
-  return `${l.join('\n')}\n`;
+  return `${[...l, ...semEfeito].join('\n')}\n`;
 }

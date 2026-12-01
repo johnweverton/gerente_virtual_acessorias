@@ -12,7 +12,7 @@
  * Idempotência: os IDs já processados ficam no `kv` do Store.
  */
 import type { Mensagem, StatusMensagem } from '#src/domain/index.js';
-import { numeracaoDe, transicionar, type AlvoResposta, type InboundMessage } from '#src/messaging/index.js';
+import { numeracaoDe, transicionar, type AlvoResposta, type InboundMessage, type OpcoesRecebidas } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { itemDaDecisao, normalizarWhatsappBr, type EntradaCadastroTime, type Store } from '#src/store/index.js';
 import { HeuristicReplyInterpreter, type Intencao, type ReplyInterpreter } from './interpretador.js';
@@ -22,7 +22,7 @@ export const CHAVE_CURSOR = 'respostas:cursor';
 const LIMITE_MEMORIA = 2000;
 
 export interface FonteRespostas {
-  fetchInbound(since: Date, alvos: readonly AlvoResposta[]): Promise<InboundMessage[]>;
+  fetchInbound(since: Date, alvos: readonly AlvoResposta[], opcoes?: OpcoesRecebidas): Promise<InboundMessage[]>;
 }
 
 export interface OpcoesProcessar {
@@ -47,6 +47,8 @@ export interface ResultadoRespostas {
   discordanciasAbertas: number;
   /** Discordâncias que citaram só números inexistentes na mensagem: nada foi suspenso. */
   discordanciasSemItem: number;
+  /** Conversas não localizadas no canal; o cursor não avança para tentar de novo. */
+  alvosComFalha: number;
 }
 
 /** Uma segunda resposta à mesma mensagem (`respondida`) também se vincula. */
@@ -115,7 +117,8 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
 
   const diaDesde = dataSaoPaulo(desde.toISOString());
   const alvos = alvosDeResposta(await o.store.outbox.listar(), o.cadastro, diaUtilAnterior(diaDesde < o.hoje ? diaDesde : o.hoje));
-  const recebidas = alvos.length === 0 ? [] : await o.fonte.fetchInbound(desde, alvos);
+  let alvosComFalha = 0;
+  const recebidas = alvos.length === 0 ? [] : await o.fonte.fetchInbound(desde, alvos, { aoFalhar: () => alvosComFalha++ });
   const resultado: ResultadoRespostas = {
     recebidas: recebidas.length,
     novas: 0,
@@ -124,6 +127,7 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
     semCadastro: 0,
     discordanciasAbertas: 0,
     discordanciasSemItem: 0,
+    alvosComFalha,
   };
   const em = o.agora().toISOString();
   let ultima = desde.toISOString();
@@ -150,8 +154,14 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
         return (dia === diaResposta || dia === diaUtilAnterior(diaResposta)) && (m.enviada_em ?? '') <= r.recebidaEm;
       })
       .sort((a, b) => (b.enviada_em ?? '').localeCompare(a.enviada_em ?? ''));
-    // Aviso, devolutiva e reconhecimento não cobram itens: citar um número remete à última cobrança.
-    const mensagem = (itens === undefined ? undefined : candidatas.find((m) => m.decisao_ids.length > 0)) ?? candidatas[0];
+    // A mensagem citada no WhatsApp vale mais que a mais recente (RESP-004).
+    const citada =
+      r.respostaA === null
+        ? undefined
+        : (await o.store.outbox.listar()).find(
+            (m) => m.externa_id === r.respostaA && m.destinatario === pessoa.acessorias_user_id && VINCULAVEIS.includes(m.status),
+          );
+    const mensagem = citada ?? candidatas[0];
     const detalhe = `${intencao}${novaData === undefined ? '' : ` (${novaData})`}: ${mask(r.texto)}`;
     if (mensagem === undefined) {
       resultado.semVinculo++;
@@ -162,8 +172,9 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
     await o.store.outbox.salvar(marcarRespondida(mensagem));
     await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'resposta', mensagemId: mensagem.id, detalhe });
     if (intencao === 'discorda') {
+      // Aviso, devolutiva e reconhecimento não têm itens: nada é suspenso (AVISO-001).
       const contestadas = decisoesContestadas(mensagem, itens);
-      if (itens !== undefined && contestadas.length === 0) {
+      if (itens !== undefined && contestadas.length === 0 && mensagem.decisao_ids.length > 0) {
         resultado.discordanciasSemItem++;
         await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'discordancia_sem_item', mensagemId: mensagem.id, detalhe });
       }
@@ -185,7 +196,7 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
   }
 
   await o.store.kv.salvar(CHAVE_PROCESSADAS, [...processadas].slice(-LIMITE_MEMORIA));
-  await o.store.kv.salvar(CHAVE_CURSOR, ultima);
+  if (alvosComFalha === 0) await o.store.kv.salvar(CHAVE_CURSOR, ultima);
   return resultado;
 }
 
@@ -196,6 +207,7 @@ export function renderRespostas(r: ResultadoRespostas): string {
     `Sem vínculo com mensagem enviada: ${r.semVinculo}`,
     `De números fora do cadastro do time: ${r.semCadastro}`,
     `Discordâncias abertas agora: ${r.discordanciasAbertas}`,
+    ...(r.alvosComFalha > 0 ? [`Conversas não localizadas no Zappy (serão tentadas de novo): ${r.alvosComFalha}`] : []),
     ...(r.discordanciasSemItem > 0 ? [`Discordâncias com número de item inexistente (nada suspenso; ver auditoria): ${r.discordanciasSemItem}`] : []),
     ...(r.discordanciasAbertas > 0 ? ['Decida com "gerente-virtual discordancia listar --dados <pasta>".'] : []),
   ];

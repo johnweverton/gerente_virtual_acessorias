@@ -206,6 +206,7 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
     expect((await decidir('aceitar', 'processo:inexistente', '--motivo', 'x')).codigo).toBe(SAIDA.argumentos);
     expect((await decidir('recusar', aceito, '--motivo', 'x', '--ate', '2026-12-10')).codigo).toBe(SAIDA.argumentos);
     expect((await decidir('aceitar', aceito, '--motivo', 'x', '--ate', '2026-11-01')).codigo).toBe(SAIDA.argumentos);
+    expect((await decidir('aceitar', aceito, '--motivo', 'x', '--ate', '2026-13-45')).codigo).toBe(SAIDA.argumentos);
     // aviso à liderança de quem contestou (201 → 210), sem duplicar
     const avisar = () => rodar(['discordancia', 'avisar', '--fotos', fotos, '--dados', dados, '--usuario', 'gestora'], z.fn, '2026-11-28T15:50:00Z');
     expect((await rodar(['discordancia', 'avisar', '--dados', dados], z.fn)).codigo).toBe(SAIDA.argumentos);
@@ -216,6 +217,7 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
     const avisoLider = (await store.outbox.listar()).find((m) => m.template === 'aviso_lider');
     expect(avisoLider).toMatchObject({ destinatario: '210', status: 'rascunho', decisao_ids: [] });
     expect(avisoLider?.corpo).toContain('"Discordo, não é meu"');
+    expect(avisoLider?.corpo).not.toMatch(/^\*\d\. /mu);
 
     const aceite = await decidir('aceitar', aceito, '--motivo', 'responsável trocado', '--ate', '2026-12-10', '--fotos', fotos);
     expect(aceite.stderr).toBe('');

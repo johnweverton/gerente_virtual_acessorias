@@ -46,7 +46,7 @@ export interface ResultadoAvisos {
 /** Texto da resposta sem o prefixo de intenção gravado na auditoria (`discorda: ...`). */
 const argumentoDe = (detalhe: string | null) => (detalhe ?? '').replace(/^discorda[^:]*:\s*/u, '').trim();
 
-/** Blocos numerados dos itens, já terminados em linha em branco. */
+/** Blocos dos itens, sem número: resposta a estas mensagens não suspende nada. */
 function listaItens(itens: readonly Discordancia[], cat: CatalogoItens, hoje: string): string[] {
   const grupos = agruparItens(
     itens.map((d) => {
@@ -55,7 +55,7 @@ function listaItens(itens: readonly Discordancia[], cat: CatalogoItens, hoje: st
       return { empresa, assunto, passo, prazo, diasAtraso: prazo === null ? null : Math.max(0, diasEntre(prazo, hoje)) };
     }),
   );
-  return [...blocosNumerados(grupos.slice(0, MAX_ITENS_PADRAO)), ...linhasOcultas(grupos, MAX_ITENS_PADRAO)];
+  return [...blocosNumerados(grupos.slice(0, MAX_ITENS_PADRAO), false), ...linhasOcultas(grupos, MAX_ITENS_PADRAO)];
 }
 
 export function corpoAvisoLider(lider: string, quem: string, itens: readonly Discordancia[], cat: CatalogoItens, hoje: string): string {

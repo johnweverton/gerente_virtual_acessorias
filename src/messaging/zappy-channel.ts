@@ -15,7 +15,7 @@
  */
 import type { StatusMensagem } from '#src/domain/index.js';
 import { mask } from '#src/privacy/index.js';
-import type { AlvoResposta, InboundMessage, MessageChannel, OutboundMessage, SendResult } from './channel.js';
+import type { AlvoResposta, InboundMessage, MessageChannel, OpcoesRecebidas, OutboundMessage, SendResult } from './channel.js';
 
 /** Subconjunto de `Response` usado pelo adaptador (facilita fakes). */
 export interface ZappyResponseLike {
@@ -455,7 +455,11 @@ export class ZappyChannel implements MessageChannel {
    * e lê só a conversa dele: `GET /api/messages?contactId=...&dateFrom=...`. Conversas de terceiros
    * nunca são consultadas. Sem alvos, nada é lido. O texto volta mascarado.
    */
-  async fetchInbound(since: Date, alvos: readonly AlvoResposta[], opcoes: { tamanhoPagina?: number; maxPaginas?: number } = {}): Promise<InboundMessage[]> {
+  async fetchInbound(
+    since: Date,
+    alvos: readonly AlvoResposta[],
+    opcoes: OpcoesRecebidas & { tamanhoPagina?: number; maxPaginas?: number } = {},
+  ): Promise<InboundMessage[]> {
     const tamanho = opcoes.tamanhoPagina ?? 100;
     const maxPaginas = opcoes.maxPaginas ?? 50;
     // Um dia antes (QA OBS-003): `dateFrom` é uma data sem fuso e o servidor pode interpretá-la em
@@ -464,7 +468,15 @@ export class ZappyChannel implements MessageChannel {
     const recebidas = new Map<string, InboundMessage>();
     const lidos = new Set<string>();
     for (const alvo of alvos) {
-      const contato = await this.#contatoDaMensagem(alvo.externaId);
+      let contato: string;
+      try {
+        contato = await this.#contatoDaMensagem(alvo.externaId);
+      } catch (erro) {
+        // Mensagem ou atendimento inexistente afeta só este alvo; credencial e rede afetam todos.
+        if (opcoes.aoFalhar === undefined || !(erro instanceof ZappyApiError) || erro.status !== 404) throw erro;
+        opcoes.aoFalhar(alvo);
+        continue;
+      }
       if (lidos.has(contato)) continue;
       lidos.add(contato);
       for (let pagina = 1; pagina <= maxPaginas; pagina++) {
@@ -507,7 +519,7 @@ export class ZappyChannel implements MessageChannel {
       const contato = texto(t?.contactId) ?? texto(objeto(t?.contact)?.id);
       if (valido(contato)) return contato;
     }
-    throw new ZappyApiError(`Zappy: não foi possível identificar o contato da mensagem enviada ${externaId}.`, null);
+    throw new ZappyApiError(`Zappy: não foi possível identificar o contato da mensagem enviada ${externaId}.`, 404);
   }
 
   /**

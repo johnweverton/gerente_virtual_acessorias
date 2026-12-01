@@ -18,6 +18,7 @@ import {
   decidirDiscordancias,
   descartar,
   listarDiscordancias,
+  listarRespostasSemEfeito,
   renderAvisos,
   renderDiscordancias,
   editar,
@@ -29,7 +30,7 @@ import {
   type PreClassificar,
 } from '#src/rodada/index.js';
 import { lerFixtures } from './fixtures.js';
-import type { Regras } from '#src/rules/index.js';
+import { exigirHoje, type Regras } from '#src/rules/index.js';
 import { CadastroTimeError, FileStore, comTrava, lerCadastroTime, type ChaveValorRepository } from '#src/store/index.js';
 import { ArgumentoError } from './erros.js';
 
@@ -50,6 +51,15 @@ export interface ContextoRodada {
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/u;
+
+function dataExiste(valor: string): boolean {
+  try {
+    exigirHoje(valor);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function opcoes(argv: readonly string[]) {
   try {
@@ -209,7 +219,8 @@ export async function executarRodada(comando: string, argv: readonly string[], c
         if (itens.length > 0 || [v.mensagem, v.motivo, v.ate, v.fotos].some((o) => o !== undefined)) {
           throw new ArgumentoError('"discordancia listar" só recebe --dados.');
         }
-        return { texto: renderDiscordancias(await listarDiscordancias(await FileStore.abrir(dados, ctx.mask))), codigo: 0 };
+        const store = await FileStore.abrir(dados, ctx.mask);
+        return { texto: renderDiscordancias(await listarDiscordancias(store), await listarRespostasSemEfeito(store)), codigo: 0 };
       }
       const contexto = async (fotos: string, store: FileStore) => ({
         store,
@@ -240,7 +251,7 @@ export async function executarRodada(comando: string, argv: readonly string[], c
       if (v.motivo === undefined || v.motivo.trim() === '') throw new ArgumentoError('--motivo é obrigatório.');
       if (v.ate !== undefined) {
         if (acao !== 'aceitar') throw new ArgumentoError('--ate só vale para "discordancia aceitar".');
-        if (!DATA.test(v.ate) || v.ate < ctx.hoje) throw new ArgumentoError('--ate deve ser uma data YYYY-MM-DD a partir de hoje.');
+        if (!dataExiste(v.ate) || v.ate < ctx.hoje) throw new ArgumentoError('--ate deve ser uma data YYYY-MM-DD válida, a partir de hoje.');
       }
       const motivo = v.motivo;
       return await comTrava(dados, async () => {

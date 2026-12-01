@@ -71,14 +71,14 @@ function linhasDePrazo(grupo: readonly ItemExibido[]): string[] {
   return [`${total}, com ${faixa} de atraso`, datas];
 }
 
-/** Linhas dos blocos numerados; cada bloco termina com uma linha em branco. */
-export function blocosNumerados(grupos: readonly (readonly ItemExibido[])[]): string[] {
+/** Linhas dos blocos; cada um termina com uma linha em branco. Sem número quando não se contesta por ele. */
+export function blocosNumerados(grupos: readonly (readonly ItemExibido[])[], numerar = true): string[] {
   return grupos.flatMap((grupo, n) => {
     const [i] = grupo;
     if (i === undefined) return [];
     const acao = i.acao === undefined ? [] : [`• *Ação:* ${i.acao.charAt(0).toUpperCase()}${i.acao.slice(1)}`];
     return [
-      negrito(`${n + 1}. ${limpo(i.empresa)}`),
+      negrito(numerar ? `${n + 1}. ${limpo(i.empresa)}` : limpo(i.empresa)),
       limpo(i.assunto),
       ...(i.passo === null ? [] : [`• Passo: ${limpo(i.passo)}`]),
       ...linhasDePrazo(grupo),

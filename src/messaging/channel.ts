@@ -46,6 +46,11 @@ export interface AlvoResposta {
   numero: string;
 }
 
+export interface OpcoesRecebidas {
+  /** Chamado quando a conversa de um alvo não é localizada; os demais seguem sendo lidos. */
+  aoFalhar?: (alvo: AlvoResposta) => void;
+}
+
 export interface MessageChannel {
   /** Nome do adaptador (diagnóstico e testes). */
   readonly nome: string;
@@ -53,5 +58,5 @@ export interface MessageChannel {
   /** Interpreta o payload de webhook; `null` quando não é mensagem reconhecida. */
   parseInbound(payload: unknown): InboundMessage | null;
   /** Fallback por polling, quando o canal não tem webhook. Lê só as conversas dos `alvos`. */
-  fetchInbound?(since: Date, alvos: readonly AlvoResposta[]): Promise<InboundMessage[]>;
+  fetchInbound?(since: Date, alvos: readonly AlvoResposta[], opcoes?: OpcoesRecebidas): Promise<InboundMessage[]>;
 }

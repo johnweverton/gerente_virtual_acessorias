@@ -11,7 +11,7 @@ export interface Interpretacao {
   intencao: Intencao;
   /** `YYYY-MM-DD`, só em `nova_data`. */
   novaData?: string;
-  /** Números de item citados na resposta (`item 2`), só em `discorda`. */
+  /** Números de item citados na resposta (`item 2`), só em `discorda`. Item dado como resolvido conta como contestação. */
   itens?: number[];
 }
 
@@ -42,6 +42,19 @@ const DISCORDA = [
   'nao esta atrasado',
   'nao esta atrasada',
   'nao depende de mim',
+  'nao procedem',
+  'nao sao meus',
+  'nao sao minhas',
+  'estao errados',
+  'estao erradas',
+  'cobrancas indevidas',
+  'indevidas',
+  'indevidos',
+  'nao estao parados',
+  'nao estao paradas',
+  'nao estao atrasados',
+  'nao estao atrasadas',
+  'nao dependem de mim',
 ];
 /** Conclusão inequívoca: vale mesmo com uma data citada ("resolvido em 25/11"). */
 const JA_RESOLVI_FORTE = [
@@ -61,9 +74,16 @@ const JA_RESOLVI_FORTE = [
   'ja paguei',
   'pago',
   'ja foi',
+  'resolvidos',
+  'resolvidas',
+  'concluidos',
+  'concluidas',
+  'finalizados',
+  'finalizadas',
+  'ja foram',
 ];
 /** Conclusão ambígua: perde para uma data futura ("até 05/12 fica pronto"). */
-const JA_RESOLVI_FRACO = ['feito', 'pronto', 'tudo certo ja'];
+const JA_RESOLVI_FRACO = ['feito', 'feitos', 'feitas', 'pronto', 'prontos', 'prontas', 'tudo certo ja'];
 const CONCORDA = [
   'ok',
   'certo',
@@ -141,15 +161,32 @@ export function extrairData(textoNormalizado: string, hoje: string): string | nu
 }
 
 const NUMERO = String.raw`\d{1,3}(?![\d/])`;
-const SEPARADOR = String.raw`\s*(?:,|-|\be\b|\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?`;
+const SEPARADOR = String.raw`(?:-|\s*(?:,|\be\b|\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?)`;
 const CITACAO = new RegExp(String.raw`\bite(?:m|ns)\s*(?:n[o.]*\s*|#\s*)?(${NUMERO}(?:${SEPARADOR}${NUMERO})*)`, 'gu');
-const INTERVALO = /(\d+)\s*(?:-|\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?(?=(\d+))/gu;
+const INTERVALO = /(\d+)(?:-|\s*(?:\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?)(?=(\d+))/gu;
 const MAIOR_INTERVALO = 50;
 
-/** Números de item citados no texto normalizado: "item 2", "itens 1 e 3", "itens 1 a 4". */
+const ORDINAIS: Record<string, number> = { primeiro: 1, segundo: 2, terceiro: 3, quarto: 4 };
+const CARDINAIS: Record<string, number> = { um: 1, dois: 2, tres: 3, quatro: 4 };
+/** Número solto (só 1 a 4, os exibidos) no começo ou depois de artigo: "2 nao procede", "discordo do 2". */
+const SOLTO = /(?:^|\b(?:o|os|do|dos|no|nos|numero)\s+)([1-4](?:\s*(?:,|\be\b)\s*(?:o\s+)?[1-4])*)(?=\s*(?:$|[,.;!]|nao\b|esta\b|estao\b|ja\b))/gu;
+
+/** Reescreve ordinais e números por extenso como "item N". */
+function padronizarCitacoes(t: string): string {
+  return t
+    .replace(/\b(primeiro|segundo|terceiro|quarto)\s+item\b/gu, (_, o: string) => `item ${ORDINAIS[o] ?? 0}`)
+    .replace(/\bo\s+(primeiro|segundo|terceiro|quarto)\b(?=\s*(?:$|[,.;!]|nao\b|esta\b|ja\b))/gu, (_, o: string) => `item ${ORDINAIS[o] ?? 0}`)
+    .replace(/(?<![\d/])(\d{1,2})\s*(?:º|°|o\b)?\s+item\b/gu, 'item $1')
+    .replace(/\bitem\s+(um|dois|tres|quatro)\b/gu, (_, c: string) => `item ${CARDINAIS[c] ?? 0}`);
+}
+
+/** Números de item citados no texto normalizado: "item 2", "itens 1 e 3", "o primeiro", "2 nao procede". */
 export function extrairItens(textoNormalizado: string): number[] {
+  const texto = padronizarCitacoes(textoNormalizado);
   const itens = new Set<number>();
-  for (const [, trecho = ''] of textoNormalizado.matchAll(CITACAO)) {
+  let citacoes = [...texto.matchAll(CITACAO)];
+  if (citacoes.length === 0) citacoes = [...texto.matchAll(SOLTO)];
+  for (const [, trecho = ''] of citacoes) {
     for (const n of trecho.match(/\d+/gu) ?? []) itens.add(Number(n));
     for (const [, de, ate] of trecho.matchAll(INTERVALO)) {
       const fim = Math.min(Number(ate), Number(de) + MAIOR_INTERVALO);
@@ -163,15 +200,21 @@ export class HeuristicReplyInterpreter implements ReplyInterpreter {
   interpretar(texto: string, hoje: string): Promise<Interpretacao> {
     const t = normalizarTexto(texto);
     if (t === '') return Promise.resolve({ intencao: 'duvida' });
+    const itens = extrairItens(t);
     if (contemTermo(t, DISCORDA)) {
-      const itens = extrairItens(t);
       return Promise.resolve(itens.length === 0 ? { intencao: 'discorda' } : { intencao: 'discorda', itens });
     }
+    // Item citado e dado como resolvido, ainda cobrado: suspende e vai à validação do gestor (RESP-002).
+    // Pergunta sobre um item ("o item 2 está pronto?") não é contestação.
+    const resolvido = (): Promise<Interpretacao> => {
+      if (itens.length === 0) return Promise.resolve({ intencao: 'ja_resolvi' });
+      return Promise.resolve(t.includes('?') ? { intencao: 'duvida' } : { intencao: 'discorda', itens });
+    };
     const negado = /\bnao\s+(?:ja\s+)?(?:resolvi|fiz|enviei|paguei|conclui|finalizei)\b/u.test(t);
-    if (!negado && contemTermo(t, JA_RESOLVI_FORTE)) return Promise.resolve({ intencao: 'ja_resolvi' });
+    if (!negado && contemTermo(t, JA_RESOLVI_FORTE)) return resolvido();
     const data = extrairData(t, hoje);
     if (data !== null) return Promise.resolve({ intencao: 'nova_data', novaData: data });
-    if (!negado && contemTermo(t, JA_RESOLVI_FRACO)) return Promise.resolve({ intencao: 'ja_resolvi' });
+    if (!negado && contemTermo(t, JA_RESOLVI_FRACO)) return resolvido();
     if (t.includes('?')) return Promise.resolve({ intencao: 'duvida' });
     if (contemTermo(t, CONCORDA)) return Promise.resolve({ intencao: 'concorda' });
     return Promise.resolve({ intencao: 'duvida' });
