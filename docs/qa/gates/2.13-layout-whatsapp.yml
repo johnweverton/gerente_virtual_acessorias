@@ -4,7 +4,7 @@ story_title: "Layout das mensagens no WhatsApp"
 gate: CONCERNS
 status_reason: >-
   ACs 1 a 5 atendidos; layout aprovado no celular pelo usuário e suspensão do bloco verificada em teste real. Ressalvas abaixo.
-  lint, typecheck, build e 688 testes verdes na revisão inicial.
+  lint, typecheck, build e 779 testes verdes. QA independente: CONCERNS (retorno sem faixa de atraso e prazos).
 reviewer: "Quinn (Test Architect) — mesma sessão que implementou (revisão não independente)"
 reviewed_revision: "67ec56a (verificado sobre 67ec56a)"
 updated: "2026-12-01"

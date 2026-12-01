@@ -3,58 +3,63 @@ story: "2.11"
 story_title: "Respostas só do time, discordância por item e decisão do gestor"
 gate: CONCERNS
 status_reason: >-
-  RESP-001 a RESP-005 e DEC-001 corrigidos e reverificados com casos de borda. ACs 1 a 6 atendidos. Ressalvas abaixo, nenhuma impede o uso assistido.
-  lint, typecheck, build e 710 testes verdes.
-reviewer: "Quinn (Test Architect) — mesma sessão que implementou (revisão não independente)"
-reviewed_revision: "67ec56a com as correções ainda sem commit"
+  QA-01, 02, 03, 05, 06, 09, 10 e 13 corrigidos e reverificados de forma independente; F-01 a F-03, falsos negativos e N-03 corrigidos depois, com testes. ACs 1 a 10 atendidos.
+  lint, typecheck, build e 779 testes verdes.
+reviewer: "Quinn (Test Architect) — agente independente (2 rodadas) e correções pela sessão que implementou"
+reviewed_revision: "28a3235 + correções ainda sem commit"
 updated: "2026-12-01"
 resolved_issues:
-  - id: RESP-001
+  - id: QA-01/02/09
     severity: high
     finding: >-
-      Plural de discordância não reconhecido.
-    resolution: "Expressões no plural, inclusive de conclusão."
-  - id: RESP-002
+      Negação, exceção e várias orações suspendiam o item errado.
+    resolution: "Interpretação conservadora: ambiguidade vai ao gestor."
+  - id: QA-03
     severity: high
     finding: >-
-      "item 1 já foi resolvido" não suspendia.
-    resolution: "Por decisão do gestor, item citado como resolvido vira contestação; pergunta não suspende."
-  - id: DEC-001
+      Mensagem aprovada com item suspenso ficava presa.
+    resolution: "Descartar aprovada; enviar bloqueia mensagem de outro dia."
+  - id: QA-05/06/13
     severity: medium
     finding: >-
-      Data inválida aceita em --ate.
-    resolution: "Data de calendário validada."
-  - id: RESP-003
+      Janela, cursor e texto de conversa sem vínculo.
+    resolution: "Piso no dia útil anterior, folga no cursor, texto não gravado."
+  - id: QA-10
     severity: medium
     finding: >-
-      Sem a palavra "item", a mensagem inteira era suspensa.
-    resolution: "Ordinais, por extenso e número solto de 1 a 4."
-  - id: RESP-004
+      Falha de envio sem confirmação permitia duplicar.
+    resolution: "Fica pendente até o gestor liberar."
+  - id: F-01/02/03
     severity: medium
     finding: >-
-      Citação ignorada.
-    resolution: "A mensagem citada tem prioridade."
-  - id: RESP-005
+      Futuro, "incorreto" sem item e "as 2" suspendiam sem querer.
+    resolution: "Andamento e quantidade vão ao gestor; termos fracos exigem item."
+  - id: N-03
     severity: medium
     finding: >-
-      Uma conversa não localizada derrubava a leitura toda.
-    resolution: "O alvo é pulado, informado e o cursor não avança."
+      Mensagem sem gerada_em saía em qualquer dia.
+    resolution: "Usa o dia do run_id."
 top_issues:
   - id: RESP-008
     severity: low
     finding: >-
-      A prioridade da citação não foi verificada na API real: não havia mensagem citada na conversa de teste.
+      A prioridade da mensagem citada não foi verificada na API real.
     suggested_action: "Testar respondendo com citação."
+  - id: RESP-009
+    severity: low
+    finding: >-
+      Interpretação por regras tem limite: frases novas podem escapar; as ambíguas conhecidas vão ao gestor, mas "já resolvi as 2" não é revisada.
+    suggested_action: "Acompanhar as respostas reais e ampliar os casos."
+  - id: ENV-001
+    severity: low
+    finding: >-
+      Nada impede enviar de novo, no mesmo dia, um item já cobrado a quem recebeu (a contagem de K não dobra).
+    suggested_action: "Decidir se a regra de uma cobrança por dia vale também para o envio."
   - id: RESP-006
     severity: low
     finding: >-
-      "item 1 a 30 dias ..." é lido como intervalo; "não discordo" vira discorda (herdado da 2.5).
-    suggested_action: "Restringir intervalos aos números exibidos e tratar a negação."
-  - id: RESP-007
-    severity: low
-    finding: >-
-      Qualquer conversa do colaborador na janela é interpretada; um "não concordo" sobre outro assunto suspende itens (herdado da 2.5).
-    suggested_action: "Considerar exigir número ou citação para suspender."
+      "item 1 a 30 dias ..." e "não discordo" (herdado da 2.5) tratados de forma conservadora.
+    suggested_action: "Revisar com dados reais."
   - id: DEC-002
     severity: low
     finding: >-
@@ -63,5 +68,5 @@ top_issues:
   - id: PROC-001
     severity: low
     finding: >-
-      Revisão não independente.
-    suggested_action: "Revisão de outra pessoa ou sessão antes do merge."
+      As correções da 2ª rodada (N-01 a N-05, F-01 a F-03) foram verificadas por testes e reprodução das frases do agente, sem uma 3ª rodada independente.
+    suggested_action: "Nova revisão antes do uso com a equipe."
