@@ -227,6 +227,25 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
     expect(r.discordanciasSemItem).toBe(semItem);
   });
 
+  it.each<[string, string, boolean]>([
+    ['ok, obrigado', 'devolutiva', false],
+    ['discordo', 'devolutiva', false],
+    ['discordo do item 1', 'm1', true],
+  ])('resposta depois de uma devolutiva: %j vincula a %s', async (texto, vinculada, suspende) => {
+    const store = new InMemoryStore();
+    await store.outbox.registrar(msg());
+    await store.outbox.registrar(msg({ id: 'devolutiva', chave_idempotencia: 'kd', template: 'devolutiva', decisao_ids: [], enviada_em: '2026-11-27T12:00:00.000Z' }));
+    await processarRespostas({
+      fonte: fonte([resp('r1', '5511900000201', texto)]),
+      store,
+      cadastro: CADASTRO,
+      hoje: HOJE,
+      agora: () => new Date('2026-11-27T15:00:00Z'),
+    });
+    expect((await store.outbox.obter(vinculada))?.status).toBe('respondida');
+    expect((await store.estado.listar()).some((e) => e.discordanciaAberta)).toBe(suspende);
+  });
+
   it('número de item só vale para os itens numerados (4); sem número, valem todos', () => {
     const m = msg({ decisao_ids: [1, 2, 3, 4, 5].map((n) => `run-1:processo:${n}`) });
     expect(decisoesContestadas(m, [4, 5])).toEqual(['run-1:processo:4']);

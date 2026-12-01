@@ -26,7 +26,12 @@ export interface Discordancia {
 }
 
 export async function listarDiscordancias(store: Store): Promise<Discordancia[]> {
-  const eventos = (await store.auditoria.listar()).filter((e) => e.acao === 'discordancia_aberta');
+  const auditoria = await store.auditoria.listar();
+  const eventos = auditoria.filter((e) => e.acao === 'discordancia_aberta');
+  // Registros anteriores à Story 2.11 não repetem o texto: ele está no evento `resposta`.
+  const respostas = new Map(
+    auditoria.filter((e) => e.acao === 'resposta' && e.detalhe?.startsWith('discorda')).map((e) => [`${e.mensagemId ?? ''}:${e.quem}`, e.detalhe]),
+  );
   const origem = new Map(eventos.map((e) => [`${e.itemTipo ?? ''}:${e.itemId ?? ''}`, e]));
   const mensagens = new Map((await store.outbox.listar()).map((m) => [m.id, m]));
   return (await store.estado.listar())
@@ -44,7 +49,7 @@ export async function listarDiscordancias(store: Store): Promise<Discordancia[]>
         ate: e.discordanciaAberta ? null : (e.dispensa?.ate ?? null),
         quem: evento?.quem ?? null,
         em: evento?.em ?? null,
-        argumento: evento?.detalhe ?? null,
+        argumento: evento?.detalhe ?? respostas.get(`${evento?.mensagemId ?? ''}:${evento?.quem ?? ''}`) ?? null,
         mensagemId: evento?.mensagemId ?? null,
         numero: posicao === undefined || posicao < 0 || posicao >= MAX_ITENS_PADRAO ? null : posicao + 1,
       };

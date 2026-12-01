@@ -51,6 +51,7 @@ Renumeração em 2026-11-30: com o token da Acessórias disponível, a 2.7 passo
 | **2.9** | Agendamento (05h coleta, 07h30 cobrança, 12h30 conferência), feriados e primeira rodada assistida real | FR-1, FR-25, NFR-6 |
 | **2.10** | Cobrar todos os responsáveis de uma solicitação (decisão do gestor em 2026-12-01) | FR-9, FR-16 |
 | **2.11** | Respostas só do time, discordância por item e decisão do gestor | FR-14, FR-15 (parcial), FR-26 | 2.5, 2.6 |
+| **2.12** | Aviso à liderança e devolutiva da discordância | FR-15 (parcial), FR-26 | 2.11 |
 
 ## 5. Definição de pronto do épico (Parte A)
 

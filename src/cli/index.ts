@@ -72,7 +72,9 @@ Uso:
   gerente-virtual enviar --dados <pasta> [--confirmar] [--liberar <id>]
   gerente-virtual conferir --fotos <pasta> --dados <pasta> [--data YYYY-MM-DD]
   gerente-virtual discordancia listar --dados <pasta>
-  gerente-virtual discordancia aceitar|recusar <tipo:id...>|--mensagem <id> --motivo <texto> [--ate YYYY-MM-DD] --dados <pasta>
+  gerente-virtual discordancia avisar --fotos <pasta> --dados <pasta>
+  gerente-virtual discordancia aceitar|recusar <tipo:id...>|--mensagem <id> --motivo <texto> [--ate YYYY-MM-DD]
+                          [--fotos <pasta>] --dados <pasta>
 
 Rodada assistida (cobrar, fila, enviar, conferir):
   "cobrar" gera as cobranças do dia como rascunho na fila (nada é enviado); "fila" revisa,
@@ -92,7 +94,9 @@ Comando respostas:
 Comando discordancia (decisão do gestor):
   "listar" mostra os itens suspensos e o argumento da pessoa; "aceitar" tira o item da
   cobrança (até --ate ou até ser reaberto); "recusar" devolve o item à cobrança e também
-  reabre um item aceito. --motivo é obrigatório e fica na auditoria.
+  reabre um item aceito. --motivo é obrigatório e fica na auditoria. "avisar" gera um
+  rascunho à liderança de quem contestou; com --fotos, a decisão gera um rascunho de
+  devolutiva a quem contestou, incluindo o motivo. Nada sai sem aprovar e enviar.
   gerente-virtual --help
 
 Comando coletar:

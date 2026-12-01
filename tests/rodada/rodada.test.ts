@@ -8,6 +8,7 @@ import {
   FilaError,
   instanteSaoPaulo,
   aprovar,
+  listarDiscordancias,
   avancarStatus,
   chaveEnviando,
   corpoReconhecimento,
@@ -205,13 +206,29 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
     expect((await decidir('aceitar', 'processo:inexistente', '--motivo', 'x')).codigo).toBe(SAIDA.argumentos);
     expect((await decidir('recusar', aceito, '--motivo', 'x', '--ate', '2026-12-10')).codigo).toBe(SAIDA.argumentos);
     expect((await decidir('aceitar', aceito, '--motivo', 'x', '--ate', '2026-11-01')).codigo).toBe(SAIDA.argumentos);
-    const aceite = await decidir('aceitar', aceito, '--motivo', 'responsável trocado', '--ate', '2026-12-10');
+    // aviso à liderança de quem contestou (201 → 210), sem duplicar
+    const avisar = () => rodar(['discordancia', 'avisar', '--fotos', fotos, '--dados', dados, '--usuario', 'gestora'], z.fn, '2026-11-28T15:50:00Z');
+    expect((await rodar(['discordancia', 'avisar', '--dados', dados], z.fn)).codigo).toBe(SAIDA.argumentos);
+    const aviso = await avisar();
+    expect(aviso.stderr).toBe('');
+    expect(aviso.stdout).toContain('Mensagens novas na fila (rascunho): 1');
+    expect((await avisar()).stdout).toContain('já existiam: 1');
+    const avisoLider = (await store.outbox.listar()).find((m) => m.template === 'aviso_lider');
+    expect(avisoLider).toMatchObject({ destinatario: '210', status: 'rascunho', decisao_ids: [] });
+    expect(avisoLider?.corpo).toContain('"Discordo, não é meu"');
+
+    const aceite = await decidir('aceitar', aceito, '--motivo', 'responsável trocado', '--ate', '2026-12-10', '--fotos', fotos);
     expect(aceite.stderr).toBe('');
     expect(aceite.stdout).toContain('até 2026-12-10');
+    const devolutiva = (await store.outbox.listar()).find((m) => m.template === 'devolutiva');
+    expect(devolutiva).toMatchObject({ destinatario: '201', status: 'rascunho', decisao_ids: [] });
+    expect(devolutiva?.corpo).toContain('foi aceita: o item sai da cobrança até 10/12/2026.');
+    expect(devolutiva?.corpo).toContain('Motivo: responsável trocado');
     expect((await decidir('aceitar', aceito, '--motivo', 'de novo')).codigo).toBe(SAIDA.argumentos);
     if (abertos.length > 1) {
       const recusa = await decidir('recusar', '--mensagem', msg201?.id ?? '', '--motivo', 'segue pendente');
       expect(recusa.stdout).toContain(`voltam à cobrança): ${abertos.length - 1}`);
+      expect(recusa.stdout).toContain('nenhuma devolutiva');
     }
     const estados = await store.estado.listar();
     expect(estados.some((e) => e.discordanciaAberta)).toBe(false);
@@ -374,6 +391,17 @@ describe('enviar (AC 3)', () => {
     expect(avancarStatus(msg({ status: 'lida' }), 'entregue').status).toBe('lida');
     expect(avancarStatus(msg({ status: 'entregue' }), 'falhou').status).toBe('falhou');
     expect(avancarStatus(msg({ status: 'lida' }), 'falhou').status).toBe('lida');
+  });
+});
+
+describe('discordâncias antigas (Story 2.12)', () => {
+  it('busca o argumento no evento da resposta quando a abertura não o repete', async () => {
+    const s = new InMemoryStore();
+    await s.estado.salvar({ itemTipo: 'solicitacao', itemId: '1', vezesCobrado: 1, ultimaCobrancaEm: DATA, discordanciaAberta: true });
+    const base = { em: '2026-11-28T11:00:00Z', quem: '201', mensagemId: 'm1' };
+    await s.auditoria.registrar({ ...base, acao: 'resposta', detalhe: 'discorda: não é meu' });
+    await s.auditoria.registrar({ ...base, acao: 'discordancia_aberta', itemTipo: 'solicitacao', itemId: '1' });
+    expect((await listarDiscordancias(s))[0]?.argumento).toBe('discorda: não é meu');
   });
 });
 

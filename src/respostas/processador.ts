@@ -150,7 +150,8 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
         return (dia === diaResposta || dia === diaUtilAnterior(diaResposta)) && (m.enviada_em ?? '') <= r.recebidaEm;
       })
       .sort((a, b) => (b.enviada_em ?? '').localeCompare(a.enviada_em ?? ''));
-    const mensagem = candidatas[0];
+    // Aviso, devolutiva e reconhecimento não cobram itens: citar um número remete à última cobrança.
+    const mensagem = (itens === undefined ? undefined : candidatas.find((m) => m.decisao_ids.length > 0)) ?? candidatas[0];
     const detalhe = `${intencao}${novaData === undefined ? '' : ` (${novaData})`}: ${mask(r.texto)}`;
     if (mensagem === undefined) {
       resultado.semVinculo++;
