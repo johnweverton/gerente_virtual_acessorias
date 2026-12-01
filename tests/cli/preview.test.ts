@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { AJUDA, REGRAS_PADRAO, SAIDA, criarRunId, ehPontoDeEntrada, main, type IoCli } from '#src/cli/index.js';
 import { semBom } from '#src/cli/fixtures.js';
@@ -381,7 +381,7 @@ describe('utilitários do CLI', () => {
 
   it('ehPontoDeEntrada resolve caminhos reais e trata ausência', () => {
     const arquivo = join(RAIZ, 'package.json');
-    expect(ehPontoDeEntrada(new URL(`file:///${arquivo.replaceAll('\\', '/')}`).href, arquivo)).toBe(true);
+    expect(ehPontoDeEntrada(pathToFileURL(arquivo).href, arquivo)).toBe(true);
     expect(ehPontoDeEntrada('file:///x', undefined)).toBe(false);
     expect(ehPontoDeEntrada('file:///x', join(tmpdir(), 'gv-nao-existe-entrada'))).toBe(false);
   });
