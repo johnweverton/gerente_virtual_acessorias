@@ -50,6 +50,14 @@ const sete = (): Solicitacao[] => [
 ];
 
 describe('compositor por pessoa (AC 7)', () => {
+  it('solicitação com vários responsáveis gera cobrança para cada um e cita todos ao líder (Story 2.10)', () => {
+    const { mensagens } = cenario([sol('1', '2026-09-01', { responsaveis_ids: ['201', '202'] })]);
+    const corpo = (id: string) => mensagens.find((m) => m.destinatario === id)?.corpo ?? '';
+    expect(mensagens.map((m) => m.destinatario).sort()).toEqual(['201', '202', '210']);
+    for (const id of ['201', '202']) expect(corpo(id)).toContain('atraso grave; trate como prioridade');
+    expect(corpo('210')).toContain('atraso grave com Ana Souza e Bruno Lima; apoie');
+  });
+
   it('1 item (snapshot)', () => {
     const { mensagens } = cenario([sol('1', '2026-11-20', { titulo: 'Envio do extrato bancário' })]);
     expect(mensagens).toHaveLength(1);

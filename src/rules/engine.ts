@@ -77,6 +77,7 @@ interface ItemGenerico {
   id: string;
   prazo: string | null;
   responsavel_id: string | null;
+  responsaveis_ids?: readonly string[];
   empresa_id: string | null;
   status: string;
 }
@@ -157,10 +158,11 @@ function avaliarItem(
 
   let destinatarios: string[] = [];
   let publico: PublicoMensagem | null = 'interno';
-  const lider = liderDe(item.responsavel_id, ctx);
+  const responsaveis = item.responsaveis_ids ?? (item.responsavel_id === null ? [] : [item.responsavel_id]);
+  const lideres = responsaveis.map((r) => liderDe(r, ctx)).filter((l): l is string => l !== null);
   switch (situacao) {
     case 'parada':
-      destinatarios = item.responsavel_id === null ? [] : [item.responsavel_id];
+      destinatarios = [...responsaveis];
       break;
     case 'depende_colega':
       destinatarios = classificacao?.quem_trava_id === undefined ? [] : [classificacao.quem_trava_id];
@@ -170,11 +172,10 @@ function avaliarItem(
       publico = 'cliente';
       break;
     case 'grave':
-      destinatarios = [item.responsavel_id, lider].filter((d): d is string => d !== null);
-      destinatarios = [...new Set(destinatarios)];
+      destinatarios = [...new Set([...responsaveis, ...lideres])];
       break;
     case 'sem_retorno':
-      destinatarios = lider === null ? [] : [lider];
+      destinatarios = [...new Set(lideres)];
       break;
     case 'acompanhada':
     case 'orgao_publico_protocolo':

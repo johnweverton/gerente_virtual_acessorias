@@ -280,6 +280,30 @@ describe('avaliar (motor)', () => {
     expect(r.avaliacoes.find((a) => a.decisao.item_id === '6')?.decisao.situacao).toBe('acompanhada');
   });
 
+  it('cobra todos os responsáveis e escala aos líderes de cada um (Story 2.10)', () => {
+    const time: Colaborador[] = [
+      ...colaboradores,
+      { id: '104', acessorias_user_id: '104', nome: 'Davi Fictício', email: null, whatsapp: null, departamento_id: null, lider_id: '105', modo_envio: 'sombra' },
+    ];
+    const varios = { responsaveis_ids: ['101', '104', '102'] };
+    const r = avaliar(
+      entrada({
+        colaboradores: time,
+        solicitacoes: [sol('1', '2026-11-20', varios), sol('2', '2026-09-01', varios), sol('3', '2026-11-20', varios)],
+        processos: [],
+        interacoes: [],
+        estado: validarEstado({
+          itens: [{ itemTipo: 'solicitacao', itemId: '3', vezesCobrado: regras.parametros.K, ultimaCobrancaEm: '2026-11-25', discordanciaAberta: false }],
+        }),
+      }),
+    );
+    expect(r.avaliacoes.map((a) => [a.decisao.situacao, a.destinatarios])).toEqual([
+      ['parada', ['101', '104', '102']],
+      ['grave', ['101', '104', '102', '103', '105']],
+      ['sem_retorno', ['103', '105']],
+    ]);
+  });
+
   it('rejeita runId vazio e hoje inválido', () => {
     expect(() => avaliar(entrada({ runId: ' ' }))).toThrow('runId é obrigatório');
     expect(() => avaliar(entrada({ hoje: '2026-02-30' }))).toThrow('Data de referência inválida');

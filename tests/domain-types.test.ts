@@ -62,7 +62,7 @@ describe('tipos de domínio (Arq §5 + Decisão do PO 6)', () => {
       'id' | 'cnpj' | 'nome' | 'regime' | 'ativa' | 'contato_whatsapp' | 'opt_out'
     >();
     expectTypeOf<keyof Solicitacao>().toEqualTypeOf<
-      'id' | 'acessorias_id' | 'empresa_id' | 'titulo' | 'responsavel_id' | 'prazo' | 'status' | 'atualizado_em'
+      'id' | 'acessorias_id' | 'empresa_id' | 'titulo' | 'responsavel_id' | 'responsaveis_ids' | 'prazo' | 'status' | 'atualizado_em'
     >();
     expectTypeOf<keyof Interacao>().toEqualTypeOf<
       'id' | 'solicitacao_id' | 'autor_id' | 'texto_mascarado' | 'criado_em'

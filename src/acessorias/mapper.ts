@@ -160,12 +160,17 @@ export interface SolicitacaoMapeada {
   interacoes: Interacao[];
 }
 
-/** Primeiro responsável ativo; sem ativo, o primeiro da lista; lista vazia, `null`. */
-function responsavel(r: Raw, usuarios: ContextoUsuarios): string | null {
-  const ids = listaOpcional('requests', r, CAMPOS.requests.responsaveis)
-    .map((v) => textoOpcional({ v }, 'v'))
-    .filter((v): v is string => v !== null);
-  return ids.find((id) => usuarios.ativos.has(id)) ?? ids[0] ?? null;
+/** Responsáveis ativos, sem repetição; sem nenhum ativo, a lista inteira. */
+function responsaveis(r: Raw, usuarios: ContextoUsuarios): string[] {
+  const ids = [
+    ...new Set(
+      listaOpcional('requests', r, CAMPOS.requests.responsaveis)
+        .map((v) => textoOpcional({ v }, 'v'))
+        .filter((v): v is string => v !== null),
+    ),
+  ];
+  const ativos = ids.filter((id) => usuarios.ativos.has(id));
+  return ativos.length > 0 ? ativos : ids;
 }
 
 function mapInteracoes(brutas: readonly unknown[], solicitacaoId: string, mask: Mask, usuarios: ContextoUsuarios): Interacao[] {
@@ -191,13 +196,15 @@ export function mapSolicitacao(raw: unknown, mask: Mask, usuarios: ContextoUsuar
   const r = exigirObjeto('requests', raw);
   const c = CAMPOS.requests;
   const id = textoObrigatorio('requests', r, c.id);
+  const ids = responsaveis(r, usuarios);
   return {
     solicitacao: {
       id,
       acessorias_id: id,
       empresa_id: textoOpcional(r, c.empresa),
       titulo: textoOpcional(r, c.titulo) ?? '',
-      responsavel_id: responsavel(r, usuarios),
+      responsavel_id: ids[0] ?? null,
+      responsaveis_ids: ids,
       prazo: normalizeDate(r[c.prazo]),
       status: textoOpcional(r, c.status) ?? '',
       atualizado_em: normalizeDateTime(r[c.atualizado]),

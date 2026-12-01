@@ -73,7 +73,7 @@ export interface DescricaoItem {
   titulo: string;
   /** `YYYY-MM-DD` ou `null`. */
   prazo: string | null;
-  responsavelId: string | null;
+  responsaveisIds: readonly string[];
 }
 
 export interface CatalogoItens {
@@ -94,7 +94,9 @@ export function catalogo(
   };
 }
 
-/** Empresa, título (processo: `matriz` + `passo_atual`), prazo e responsável de um item (texto cru). */
+const lista = (id: string | null | undefined): string[] => (id === null || id === undefined ? [] : [id]);
+
+/** Empresa, título (processo: `matriz` + `passo_atual`), prazo e responsáveis de um item (texto cru). */
 export function descreverItem(itemTipo: ItemTipo, itemId: string, cat: CatalogoItens): DescricaoItem {
   const nomeEmpresa = (id: string | null): string =>
     id === null ? 'Sem empresa vinculada' : (cat.empresas.get(id)?.nome ?? `Empresa ${id}`);
@@ -104,7 +106,7 @@ export function descreverItem(itemTipo: ItemTipo, itemId: string, cat: CatalogoI
       empresa: nomeEmpresa(s?.empresa_id ?? null),
       titulo: s?.titulo !== undefined && s.titulo !== '' ? s.titulo : `Solicitação ${itemId}`,
       prazo: s?.prazo ?? null,
-      responsavelId: s?.responsavel_id ?? null,
+      responsaveisIds: s?.responsaveis_ids ?? lista(s?.responsavel_id),
     };
   }
   const p = cat.processos.get(itemId);
@@ -113,15 +115,15 @@ export function descreverItem(itemTipo: ItemTipo, itemId: string, cat: CatalogoI
     empresa: nomeEmpresa(p?.empresa_id ?? null),
     titulo: p?.passo_atual ? `${matriz} (passo: ${p.passo_atual})` : matriz,
     prazo: p?.prazo ?? null,
-    responsavelId: p?.responsavel_id ?? null,
+    responsaveisIds: lista(p?.responsavel_id),
   };
 }
 
-function textoAcao(av: AvaliacaoItem, destinatario: string, responsavel: string, hoje: string): string {
+function textoAcao(av: AvaliacaoItem, destinatario: string, ehResponsavel: boolean, responsavel: string, hoje: string): string {
   const ate = `até ${dataBr(hoje)}`;
   switch (av.decisao.situacao) {
     case 'grave':
-      return av.destinatarios[0] === destinatario
+      return ehResponsavel
         ? `atraso grave; trate como prioridade e informe o plano de conclusão ${ate}.`
         : `atraso grave com ${responsavel}; apoie e defina o plano de conclusão ${ate}.`;
     case 'sem_retorno':
@@ -168,16 +170,20 @@ export function compor(entrada: EntradaCompositor): MensagemComposta[] {
   const mask = entrada.mask ?? maskPadrao;
   const cat = catalogo(entrada.solicitacoes, entrada.processos, entrada.empresas);
   const colaboradores = new Map(entrada.colaboradores.map((c) => [c.id, c]));
-  const nomeDe = (id: string | null): string =>
-    id === null ? 'o responsável' : (colaboradores.get(id)?.nome ?? `colaborador ${id}`);
+  const nomesDe = (ids: readonly string[]): string => {
+    const nomes = ids.map((id) => colaboradores.get(id)?.nome ?? `colaborador ${id}`);
+    const ultimo = nomes.pop();
+    if (ultimo === undefined) return 'o responsável';
+    return nomes.length === 0 ? ultimo : `${nomes.join(', ')} e ${ultimo}`;
+  };
 
   const porDestinatario = new Map<string, ItemComposto[]>();
   for (const av of entrada.avaliacoes) {
     if (av.publico !== 'interno' || !GRAVIDADE_COBRANCA.includes(av.decisao.situacao)) continue;
     const dados = descreverItem(av.decisao.item_tipo, av.decisao.item_id, cat);
     for (const destinatario of av.destinatarios) {
-      const lista = porDestinatario.get(destinatario) ?? [];
-      lista.push({
+      const doDestinatario = porDestinatario.get(destinatario) ?? [];
+      doDestinatario.push({
         decisaoId: av.decisao.id,
         itemTipo: av.decisao.item_tipo,
         itemId: av.decisao.item_id,
@@ -186,9 +192,9 @@ export function compor(entrada: EntradaCompositor): MensagemComposta[] {
         titulo: dados.titulo,
         prazo: dados.prazo,
         diasAtraso: dados.prazo === null ? null : Math.max(0, diasEntre(dados.prazo, entrada.hoje)),
-        acao: textoAcao(av, destinatario, nomeDe(dados.responsavelId), entrada.hoje),
+        acao: textoAcao(av, destinatario, dados.responsaveisIds.includes(destinatario), nomesDe(dados.responsaveisIds), entrada.hoje),
       });
-      porDestinatario.set(destinatario, lista);
+      porDestinatario.set(destinatario, doDestinatario);
     }
   }
 

@@ -60,15 +60,16 @@ describe('mapper sobre as fixtures (formato real)', () => {
     expect(mapEmpresa({ ID: '1', Identificador: 'x', Razao: 'Y' }).ativa).toBe(true);
   });
 
-  it('requests → responsável ativo, comentários achatados, ordenados, com autor pelo nome', () => {
+  it('requests → responsáveis ativos, comentários achatados, ordenados, com autor pelo nome', () => {
     const [extrato, alteracao] = fixture('requests').map((r) => mapSolicitacao(r, stubMask, usuarios));
-    // 102 é inativo: vale o primeiro ativo (101).
+    // 102 é inativo: ficam só os ativos (101).
     expect(extrato?.solicitacao).toEqual({
       id: '9001',
       acessorias_id: '9001',
       empresa_id: '501',
       titulo: 'Envio do extrato bancário',
       responsavel_id: '101',
+      responsaveis_ids: ['101'],
       prazo: '2026-11-20',
       status: 'Nova',
       atualizado_em: '2026-11-22T10:00:00',
@@ -89,7 +90,7 @@ describe('mapper sobre as fixtures (formato real)', () => {
         criado_em: '2026-11-22T10:00:00',
       },
     ]);
-    // Sem ativo, o primeiro da lista; sem detalhe, sem comentários.
+    // Sem ativo, a lista inteira; sem detalhe, sem comentários.
     expect(alteracao?.solicitacao).toMatchObject({ responsavel_id: '102', prazo: null });
     expect(alteracao?.interacoes).toEqual([]);
   });
@@ -97,6 +98,16 @@ describe('mapper sobre as fixtures (formato real)', () => {
   it('solicitação sem responsáveis e sem contexto de usuários', () => {
     expect(mapSolicitacao({ SolID: '1' }, stubMask).solicitacao.responsavel_id).toBeNull();
     expect(mapSolicitacao({ SolID: '1', SolOfficeRespID: ['', '7'] }, stubMask).solicitacao.responsavel_id).toBe('7');
+  });
+
+  it('todos os responsáveis ativos, sem repetição (Story 2.10)', () => {
+    const ativos = contextoUsuarios([
+      { id: '1', nome: 'A', status: 'Ativo' },
+      { id: '2', nome: 'B', status: 'Inativo' },
+      { id: '3', nome: 'C', status: 'Ativo' },
+    ]);
+    const r = mapSolicitacao({ SolID: '1', SolOfficeRespID: ['3', '2', '1', '3'] }, stubMask, ativos);
+    expect(r.solicitacao).toMatchObject({ responsavel_id: '3', responsaveis_ids: ['3', '1'] });
   });
 
   it('nomes repetidos entre usuários deixam o autor sem identificação', () => {

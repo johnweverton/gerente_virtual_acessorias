@@ -100,7 +100,10 @@ export interface Solicitacao {
   acessorias_id: string;
   empresa_id: string | null;
   titulo: string;
+  /** Responsável principal (o primeiro de `responsaveis_ids`). */
   responsavel_id: string | null;
+  /** Todos os responsáveis a cobrar (Story 2.10); ausente = só `responsavel_id`. */
+  responsaveis_ids?: string[];
   /** `YYYY-MM-DD` ou `null` (sem prazo). */
   prazo: DataISO | null;
   status: string;
