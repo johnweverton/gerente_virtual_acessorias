@@ -15,6 +15,14 @@ export function diasEntre(de: string, ate: string): number {
   return Math.round((epochDia(ate) - epochDia(de)) / DIA_MS);
 }
 
+/** Próximo dia de segunda a sexta depois de `data` (feriados ainda não são considerados). */
+export function proximoDiaUtil(data: string): string {
+  let t = epochDia(data);
+  do t += DIA_MS;
+  while ([0, 6].includes(new Date(t).getUTCDay()));
+  return new Date(t).toISOString().slice(0, 10);
+}
+
 /** Parte de data (`YYYY-MM-DD`) de um `DataHoraISO` ou data. */
 export function parteData(valor: string): string {
   const iso = normalizeDate(valor);

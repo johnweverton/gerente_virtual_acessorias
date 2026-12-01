@@ -1,0 +1,3 @@
+# Fim de linha LF em todos os sistemas: evita que os snapshots apareçam
+# como modificados no Windows (core.autocrlf=true).
+* text=auto eol=lf

@@ -10,6 +10,8 @@ export interface ArgsColeta {
   pasta: string;
   data: string;
   completo: boolean;
+  semPassos: boolean;
+  encerrados: { solicitacao: readonly string[] };
   formato: 'texto' | 'json';
 }
 
@@ -40,6 +42,8 @@ export async function executarColeta(
     runId: ctx.runId,
     agora: ctx.agora,
     completo: args.completo,
+    semPassos: args.semPassos,
+    encerrados: args.encerrados,
     mask: ctx.mask,
   });
   const texto = args.formato === 'json' ? `${JSON.stringify(resultado, null, 2)}\n` : renderColeta(resultado);

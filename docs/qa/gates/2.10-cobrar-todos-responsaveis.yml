@@ -1,0 +1,22 @@
+schema: 1
+story: "2.10"
+story_title: "Cobrar todos os responsáveis de uma solicitação"
+gate: PASS
+status_reason: >-
+  ACs 1 a 6 atendidos; AC 4 reescrito (uma cobrança por item por dia e tipo) e verificado de forma independente.
+  lint, typecheck, build e 779 testes verdes.
+reviewer: "Quinn (Test Architect) — agente independente (2 rodadas) e correções pela sessão que implementou"
+reviewed_revision: "28a3235 + correções ainda sem commit"
+updated: "2026-12-01"
+resolved_issues:
+  - id: QA-07
+    severity: medium
+    finding: >-
+      Rodar cobrar de novo no dia contava a cobrança em dobro.
+    resolution: "Contagem por dia, item e tipo de mensagem."
+top_issues:
+  - id: PROC-001
+    severity: low
+    finding: >-
+      As correções da 2ª rodada (N-01 a N-05, F-01 a F-03) foram verificadas por testes e reprodução das frases do agente, sem uma 3ª rodada independente.
+    suggested_action: "Nova revisão antes do uso com a equipe."

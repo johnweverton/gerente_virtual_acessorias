@@ -1,4 +1,32 @@
 [
-  { "ProcID": 7001, "EmpID": 501, "ProcMatriz": "Abertura de empresa", "ProcPassoAtual": "Registro na Junta", "ProcRespID": 102, "ProcDtPrazo": "2026-11-15", "ProcStatus": "Em andamento" },
-  { "ProcID": 7002, "EmpID": 502, "ProcMatriz": "Encerramento", "ProcPassoAtual": null, "ProcRespID": 101, "ProcDtPrazo": "31/02/2026", "ProcStatus": "Em andamento" }
+  {
+    "ProcID": "7001",
+    "EmpID": "501",
+    "ProcNome": "Abertura de empresa",
+    "ProcGestor": "102",
+    "ProcConclusao": "15/11/2026",
+    "ProcStatus": "Em andamento",
+    "ProcPassos": [
+      [
+        {
+          "Tipo": "Passo simples",
+          "Status": "Concluído",
+          "Nome": "Contrato"
+        },
+        {
+          "Tipo": "Passo simples",
+          "Status": "Pendente",
+          "Nome": "Registro na Junta"
+        }
+      ]
+    ]
+  },
+  {
+    "ProcID": "7002",
+    "EmpID": "502",
+    "ProcNome": "Encerramento",
+    "ProcGestor": "101",
+    "ProcConclusao": "31/02/2026",
+    "ProcStatus": "Em andamento"
+  }
 ]

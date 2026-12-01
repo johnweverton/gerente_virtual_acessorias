@@ -1,4 +1,28 @@
 [
-  { "EmpID": 501, "EmpCNPJ": "00.000.000/0001-91", "EmpNome": "Padaria Exemplo Ltda", "EmpRegime": "Simples Nacional", "EmpAtiva": "S", "contacts": [ { "ConNome": "Contato Sem Zap" }, { "ConNome": "Dona Fictícia", "ConWhatsApp": "5511911110000" } ] },
-  { "EmpID": 502, "EmpCNPJ": "11.111.111/0001-11", "EmpNome": "Oficina Modelo ME", "EmpRegime": "", "EmpAtiva": "N" }
+  {
+    "ID": "501",
+    "Identificador": "00.000.000/0001-91",
+    "Razao": "Padaria Exemplo Ltda",
+    "Fantasia": "Padaria Exemplo",
+    "Status": "Ativa",
+    "Regime": "Simples Nacional",
+    "ContatosNaEmpresa": [
+      {
+        "Nome": "Contato Sem Zap",
+        "Celular": ""
+      },
+      {
+        "Nome": "Dona Fictícia",
+        "Celular": "5511911110000"
+      }
+    ]
+  },
+  {
+    "ID": "502",
+    "Identificador": "11.111.111/0001-11",
+    "Razao": "Oficina Modelo ME",
+    "Fantasia": "",
+    "Status": "Inativa",
+    "Regime": ""
+  }
 ]

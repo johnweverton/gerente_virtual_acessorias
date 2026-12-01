@@ -6,17 +6,17 @@
  * - `movimentou`: houve comentário depois do envio da cobrança;
  * - `igual`: nada mudou;
  * - `sem_dados`: o item não veio na recoleta (não entra na mensagem);
- * - `em_validacao`: a pessoa discordou e o gestor ainda não decidiu (FR-15): o item não é cobrado
- *   nem agradecido até a decisão (QA REGRA-001).
+ * - `em_validacao`: a pessoa discordou e o gestor ainda não decidiu, ou aceitou a discordância
+ *   (FR-15): o item não é cobrado nem agradecido (QA REGRA-001).
  * Por pessoa: com algum item `igual`, gera um **retorno** listando-os (e agradece o que andou);
  * se tudo andou, gera um **reconhecimento**. As mensagens entram na fila como `rascunho`.
  * A conferência olha a Acessórias, não a conversa (princípio P2).
  */
 import { lerFixtures } from '#src/cli/fixtures.js';
 import type { ItemTipo, Mensagem } from '#src/domain/index.js';
-import { catalogo, chaveIdempotencia, descreverItem } from '#src/messaging/index.js';
+import { agruparItens, blocosNumerados, catalogo, chaveIdempotencia, chaveLivre, comChave, descreverItem, linhasOcultas, negrito } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
-import { isEncerrado, type Regras } from '#src/rules/index.js';
+import { isEncerrado, itemSuspenso, type Regras } from '#src/rules/index.js';
 import { aplicarCadastro, itemDaDecisao, type EntradaCadastroTime, type Store } from '#src/store/index.js';
 
 export type SituacaoConferencia = 'resolvido' | 'movimentou' | 'igual' | 'sem_dados' | 'em_validacao';
@@ -28,6 +28,8 @@ export interface ItemConferido {
   situacao: SituacaoConferencia;
   empresa: string;
   titulo: string;
+  assunto: string;
+  passo: string | null;
 }
 
 export interface OpcoesConferir {
@@ -69,28 +71,44 @@ export function instanteSaoPaulo(valor: string): number {
   return Date.parse(temFuso ? base : `${base}-03:00`);
 }
 
-export function corpoRetorno(nome: string, iguais: readonly ItemConferido[], andaram: number, maxItens = 4): string {
+/** Blocos do retorno: só empresa, assunto e passo. */
+function gruposDoRetorno(iguais: readonly ItemConferido[]) {
+  return agruparItens(iguais.map(({ decisaoId, empresa, assunto, passo }) => ({ decisaoId, empresa, assunto, passo })));
+}
+
+export interface ContextoRetorno {
+  /** A pessoa respondeu à cobrança da manhã. */
+  respondeu?: boolean;
+  /** Nenhum dos itens é dela (liderança ou colega). */
+  apoio?: boolean;
+}
+
+export function corpoRetorno(nome: string, iguais: readonly ItemConferido[], andaram: number, maxItens = 4, contexto: ContextoRetorno = {}): string {
   const primeiro = nome.split(' ')[0] ?? nome;
   const n = iguais.length;
+  const grupos = gruposDoRetorno(iguais);
   const linhas = [
-    `Oi, ${primeiro}! De manhã te mandei ${plural(n, 'a pendência', 'as pendências')}, não tive retorno e conferi agora: ${plural(n, 'segue igual', 'seguem iguais')}.`,
+    negrito(`Oi, ${primeiro}!`),
+    contexto.respondeu === true
+      ? `Obrigado pela resposta! Conferi agora ${plural(n, 'a pendência', 'as pendências')} da manhã: *${plural(n, 'segue igual', 'seguem iguais')}*.`
+      : `De manhã te mandei ${plural(n, 'a pendência', 'as pendências')}, não tive retorno e conferi agora: *${plural(n, 'segue igual', 'seguem iguais')}*.`,
     '',
-    ...iguais.slice(0, maxItens).map((i, k) => `${k + 1}. ${i.empresa} — ${i.titulo}`),
+    ...blocosNumerados(grupos.slice(0, maxItens)),
+    ...linhasOcultas(grupos, maxItens),
+    ...(contexto.apoio === true
+      ? ['*Consegue apoiar hoje?*', 'Alinhe com quem é responsável e garanta o registro do motivo e do próximo passo com data.']
+      : ['*Consegue resolver hoje?*', 'Se estiver travado, me conta aqui o que está acontecendo e registra na solicitação o motivo e o próximo passo com data.']),
+    '*Prazo:* hoje até o fim do dia.',
+    '',
   ];
-  if (n > maxItens) linhas.push(`E mais ${n - maxItens} ${plural(n - maxItens, 'item', 'itens')}.`);
-  linhas.push(
-    '',
-    'Consegue resolver hoje? Se estiver travado, me conta aqui o que está acontecendo e registra na solicitação o motivo e o próximo passo com data.',
-    'Prazo: hoje até o fim do dia.',
-  );
   if (andaram > 0) linhas.push(`Obrigado pelo andamento em ${andaram} ${plural(andaram, 'item', 'itens')}.`);
-  linhas.push('Se algo não fizer sentido, me responda aqui explicando o porquê.');
+  linhas.push('Se algum item não procede, me responda aqui com o número dele e o porquê.');
   return linhas.join('\n');
 }
 
 export function corpoReconhecimento(nome: string, andaram: number): string {
   const primeiro = nome.split(' ')[0] ?? nome;
-  return `Oi, ${primeiro}! Conferi e vi movimentação ${andaram === 1 ? 'na sua pendência de hoje' : `nas suas ${andaram} pendências de hoje`}. Obrigado!`;
+  return `${negrito(`Oi, ${primeiro}!`)}\nConferi e vi movimentação ${andaram === 1 ? 'na sua pendência de hoje' : `nas suas ${andaram} pendências de hoje`}. Obrigado!`;
 }
 
 export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
@@ -130,19 +148,23 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
     for (const d of m.decisao_ids) {
       const item = itemDaDecisao(d);
       if (item === null) continue;
-      const emValidacao = (await o.store.estado.obter(item.itemTipo, item.itemId))?.discordanciaAberta === true;
+      const estado = await o.store.estado.obter(item.itemTipo, item.itemId);
+      const emValidacao = estado !== undefined && itemSuspenso(estado, o.hoje);
       const s = emValidacao ? 'em_validacao' : situacao(item.itemTipo, item.itemId, m.enviada_em ?? '');
       resultado.porSituacao[s]++;
       if (s === 'sem_dados' || s === 'em_validacao') continue;
       const desc = descreverItem(item.itemTipo, item.itemId, cat);
-      itens.push({ decisaoId: d, ...item, situacao: s, empresa: mask(desc.empresa), titulo: mask(desc.titulo) });
+      itens.push({ decisaoId: d, ...item, situacao: s, empresa: mask(desc.empresa), titulo: mask(desc.titulo), assunto: mask(desc.assunto), passo: desc.passo === null ? null : mask(desc.passo) });
     }
     if (itens.length === 0) continue;
     const iguais = itens.filter((i) => i.situacao === 'igual');
     const andaram = itens.length - iguais.length;
     const tipo: 'retorno' | 'reconhecimento' = iguais.length > 0 ? 'retorno' : 'reconhecimento';
     const nome = nomes.get(m.destinatario) ?? m.destinatario;
-    const corpo = mask(tipo === 'retorno' ? corpoRetorno(nome, iguais, andaram, o.maxItens) : corpoReconhecimento(nome, andaram));
+    const corpo = mask(tipo === 'retorno' ? corpoRetorno(nome, iguais, andaram, o.maxItens, {
+      respondeu: m.status === 'respondida',
+      apoio: iguais.every((i) => !descreverItem(i.itemTipo, i.itemId, cat).responsaveisIds.includes(m.destinatario)),
+    }) : corpoReconhecimento(nome, andaram));
     const chave = chaveIdempotencia(m.destinatario, `${o.hoje}:conferencia:${m.id}`, itens.map((i) => `${i.itemTipo}:${i.itemId}`));
     const nova: Mensagem = {
       id: `msg-${chave.slice(0, 16)}`,
@@ -157,16 +179,18 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
       externa_id: null,
       // O retorno é uma nova cobrança dos itens parados (conta para o K); o reconhecimento não cobra nada.
       decisao_ids: tipo === 'retorno' ? iguais.map((i) => i.decisaoId) : [],
+      numeracao: tipo === 'retorno' ? gruposDoRetorno(iguais).slice(0, o.maxItens ?? 4).map((g) => g.map((i) => i.decisaoId)) : [],
       regra_versao_id: m.regra_versao_id,
       chave_idempotencia: chave,
+      gerada_em: o.hoje,
     };
-    const r = await o.store.outbox.registrar(nova);
+    const r = await o.store.outbox.registrar(comChave(nova, await chaveLivre(o.store.outbox, nova.chave_idempotencia)));
     if (!r.criada) {
       resultado.jaExistentes++;
       continue;
     }
-    resultado.criadas.push({ id: nova.id, destinatario: m.destinatario, tipo });
-    await o.store.auditoria.registrar({ em: inicio, quem: o.usuario, acao: 'gerar', mensagemId: nova.id, detalhe: `${tipo}: ${itens.length} item(ns)` });
+    resultado.criadas.push({ id: r.mensagem.id, destinatario: m.destinatario, tipo });
+    await o.store.auditoria.registrar({ em: inicio, quem: o.usuario, acao: 'gerar', mensagemId: r.mensagem.id, detalhe: `${tipo}: ${itens.length} item(ns)` });
   }
 
   await o.store.execucoes.registrar({

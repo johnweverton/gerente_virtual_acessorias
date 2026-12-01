@@ -1,0 +1,42 @@
+schema: 1
+story: "2.12"
+story_title: "Aviso à liderança e devolutiva da discordância"
+gate: CONCERNS
+status_reason: >-
+  QA-04, QA-08 e N-01 a N-05 corrigidos; ACs 1 a 4 atendidos.
+  lint, typecheck, build e 779 testes verdes.
+reviewer: "Quinn (Test Architect) — agente independente (2 rodadas) e correções pela sessão que implementou"
+reviewed_revision: "28a3235 + correções ainda sem commit"
+updated: "2026-12-01"
+resolved_issues:
+  - id: QA-04
+    severity: medium
+    finding: >-
+      Duas pessoas contestando o mesmo item: a primeira sumia.
+    resolution: "Uma discordância por item e pessoa."
+  - id: QA-08/N-01
+    severity: medium
+    finding: >-
+      Aviso duplicado ou nunca gerado para o item restante.
+    resolution: "O aviso é pulado só se a liderança já foi avisada ou há aviso válido pendente."
+  - id: N-02
+    severity: medium
+    finding: >-
+      Mensagem descartada impedia regenerar no mesmo dia.
+    resolution: "Chave livre para mensagens descartadas."
+  - id: N-04/N-05
+    severity: low
+    finding: >-
+      Texto errado em "abrir"; devolutiva vencia no dia seguinte.
+    resolution: "Usa a resposta marcada para revisão; devolutiva não vence."
+top_issues:
+  - id: AVISO-003
+    severity: low
+    finding: >-
+      Depois de um aviso ou devolutiva, uma contestação sem citar a cobrança não suspende; aparece em "discordancia listar".
+    suggested_action: "Orientar o time a responder citando a cobrança."
+  - id: PROC-001
+    severity: low
+    finding: >-
+      As correções da 2ª rodada (N-01 a N-05, F-01 a F-03) foram verificadas por testes e reprodução das frases do agente, sem uma 3ª rodada independente.
+    suggested_action: "Nova revisão antes do uso com a equipe."

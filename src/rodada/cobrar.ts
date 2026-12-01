@@ -4,7 +4,7 @@
  * Nada é enviado aqui: o gestor revisa a fila e só as mensagens aprovadas saem (`enviar`).
  */
 import { lerFixtures } from '#src/cli/fixtures.js';
-import { compor, paraMensagem } from '#src/messaging/index.js';
+import { chaveLivre, comChave, compor, paraMensagem } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { EstadoMotor, avaliar, type CommentClassifier, type Regras } from '#src/rules/index.js';
 import { aplicarCadastro, type EntradaCadastroTime, type Store } from '#src/store/index.js';
@@ -84,7 +84,8 @@ export async function cobrar(o: OpcoesCobrar): Promise<ResultadoCobrar> {
       resultado.semEnvio.push({ destinatario: c.destinatario, nome: c.nome, motivo: 'modo_sombra' });
       continue;
     }
-    const m = paraMensagem(c, { runId: o.runId, hoje: o.hoje, regraVersaoId: avaliacao.regra_versao_id });
+    const base = paraMensagem(c, { runId: o.runId, hoje: o.hoje, regraVersaoId: avaliacao.regra_versao_id });
+    const m = comChave(base, await chaveLivre(o.store.outbox, base.chave_idempotencia));
     const r = await o.store.outbox.registrar(m);
     if (!r.criada) {
       resultado.jaExistentes++;

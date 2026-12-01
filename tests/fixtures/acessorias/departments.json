@@ -1,4 +1,10 @@
 [
-  { "DepID": 10, "DepNome": "Fiscal", "DepLiderID": 103 },
-  { "DepID": 20, "DepNome": "Pessoal" }
+  {
+    "ID": "10",
+    "Nome": "Fiscal"
+  },
+  {
+    "ID": "20",
+    "Nome": "Pessoal"
+  }
 ]

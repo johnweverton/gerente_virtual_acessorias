@@ -1,4 +1,34 @@
 [
-  { "EntID": 3001, "EmpID": 501, "EntObrigacao": "DAS", "EntTipo": "Guia", "EntDtVencimento": "20/12/2026", "EntSituacao": "Pendente", "EntRespID": 101 },
-  { "EntID": 3002, "EmpID": 502, "EntObrigacao": "DCTFWeb", "EntDtVencimento": "", "EntSituacao": "Entregue" }
+  {
+    "ID": "501",
+    "Razao": "Padaria Exemplo Ltda",
+    "Entregas": [
+      {
+        "Nome": "DAS",
+        "EntDtPrazo": "2026-12-20",
+        "Status": "Pendente",
+        "Config": {
+          "EntID": "3001",
+          "Tipo": "O",
+          "RespPrazoID": "101"
+        }
+      }
+    ]
+  },
+  {
+    "ID": "502",
+    "Razao": "Oficina Modelo ME",
+    "Entregas": [
+      {
+        "Nome": "DCTFWeb",
+        "EntDtPrazo": "",
+        "Status": "Ent. antecipada",
+        "Config": {
+          "EntID": "3002",
+          "Tipo": "O",
+          "RespPrazoID": ""
+        }
+      }
+    ]
+  }
 ]

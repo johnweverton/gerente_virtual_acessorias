@@ -6,7 +6,7 @@
  * - Texto: `POST /api/send/{to}` com `{ body, connectionFrom, ticketStrategy }`.
  * - Documento: `POST /api/send/document/{to}` (JSON com `url` e `caption`).
  * - Template (API Oficial): `POST /api/send-template/{to}` com `connectionFrom` obrigatório.
- * - Status: `GET /api/messages/{id}`; recebidas: `GET /api/messages` (Story 2.5).
+ * - Status: `GET /api/messages/{id}`; recebidas: `GET /api/messages?contactId=` (Stories 2.5 e 2.11).
  * - Fora da janela de 24h a API pode devolver 400 `OfficialApiWindowError`, ou aceitar o envio
  *   e a Meta recusar depois (`status: failed`, `errorCode: 131047`).
  *
@@ -15,7 +15,7 @@
  */
 import type { StatusMensagem } from '#src/domain/index.js';
 import { mask } from '#src/privacy/index.js';
-import type { InboundMessage, MessageChannel, OutboundMessage, SendResult } from './channel.js';
+import type { AlvoResposta, InboundMessage, MessageChannel, OpcoesRecebidas, OutboundMessage, SendResult } from './channel.js';
 
 /** Subconjunto de `Response` usado pelo adaptador (facilita fakes). */
 export interface ZappyResponseLike {
@@ -289,14 +289,14 @@ export class ZappyChannel implements MessageChannel {
       });
     } catch (erro) {
       const motivo = erro instanceof Error ? erro.message : String(erro);
-      return { ok: false, motivo: 'retentavel', erro: this.#semSegredo(`Zappy: falha de rede ao enviar (${motivo}).`) };
+      return { ok: false, motivo: 'retentavel', incerta: true, erro: this.#semSegredo(`Zappy: falha de rede ao enviar (${motivo}).`) };
     }
     const bruto = await resposta.text().catch(() => '');
     const json = jsonOuNull(bruto);
     if (resposta.ok) {
       const id = extrairIdEnvio(json);
       if (id === null) {
-        return { ok: false, motivo: 'definitiva', erro: 'Zappy: resposta de envio sem ID da mensagem.' };
+        return { ok: false, motivo: 'definitiva', incerta: true, erro: 'Zappy: resposta de envio sem ID da mensagem.' };
       }
       return { ok: true, externaId: id };
     }
@@ -312,6 +312,7 @@ export class ZappyChannel implements MessageChannel {
     return {
       ok: false,
       motivo: retentavel ? 'retentavel' : 'definitiva',
+      ...(resposta.status >= 500 ? { incerta: true as const } : {}),
       erro: this.#semSegredo(`Zappy: HTTP ${resposta.status} ao enviar${detalhe === null ? '' : ` (${detalhe.slice(0, 200)})`}.`),
     };
   }
@@ -450,53 +451,76 @@ export class ZappyChannel implements MessageChannel {
   }
 
   /**
-   * Respostas por polling (Story 2.5, Decisão D3): `GET /api/messages?dateFrom=...` paginado,
-   * só `fromMe=false`. O `MessageObject` traz `contactId` e não o número, então o número vem de
-   * `GET /api/contacts/{id}` (com cache durante a chamada). O texto volta mascarado.
-   * Premissas a validar na 2.8: formato de `dateFrom` (usamos `YYYY-MM-DD`) e o envelope da lista.
+   * Respostas por polling (Story 2.5, Decisão D3; restrito por contato na Story 2.11).
+   * Para cada alvo, descobre o contato pela mensagem que o agente enviou (`ticketId` → `contactId`)
+   * e lê só a conversa dele: `GET /api/messages?contactId=...&dateFrom=...`. Conversas de terceiros
+   * nunca são consultadas. Sem alvos, nada é lido. O texto volta mascarado.
    */
-  async fetchInbound(since: Date, opcoes: { tamanhoPagina?: number; maxPaginas?: number } = {}): Promise<InboundMessage[]> {
+  async fetchInbound(
+    since: Date,
+    alvos: readonly AlvoResposta[],
+    opcoes: OpcoesRecebidas & { tamanhoPagina?: number; maxPaginas?: number } = {},
+  ): Promise<InboundMessage[]> {
     const tamanho = opcoes.tamanhoPagina ?? 100;
     const maxPaginas = opcoes.maxPaginas ?? 50;
     // Um dia antes (QA OBS-003): `dateFrom` é uma data sem fuso e o servidor pode interpretá-la em
     // São Paulo; o corte exato continua sendo o filtro por `createdAt >= since` abaixo.
     const desde = new Date(since.getTime() - 86_400_000).toISOString().slice(0, 10);
-    const recebidas: InboundMessage[] = [];
-    const numeros = new Map<string, string | null>();
-    for (let pagina = 1; pagina <= maxPaginas; pagina++) {
-      const corpo = await this.#get(`/api/messages?dateFrom=${desde}&page=${pagina}&pageSize=${tamanho}`);
-      const itens = lista(corpo, ['messages', 'data', 'records']);
-      for (const bruto of itens) {
-        const m = objeto(bruto);
-        if (m === null || m.fromMe !== false) continue;
-        const id = texto(m.id);
-        const contato = texto(m.contactId);
-        const criada = texto(m.createdAt);
-        if (id === null || contato === null || criada === null || Number.isNaN(Date.parse(criada))) continue;
-        if (Date.parse(criada) < since.getTime()) continue;
-        if (!numeros.has(contato)) numeros.set(contato, await this.#numeroDoContato(contato));
-        const de = numeros.get(contato) ?? null;
-        if (de === null) continue;
-        recebidas.push({
-          externaId: id,
-          de,
-          texto: mask(texto(m.body) ?? ''),
-          recebidaEm: criada,
-          respostaA: texto(m.quotedMsgId),
-        });
+    const recebidas = new Map<string, InboundMessage>();
+    const lidos = new Set<string>();
+    for (const alvo of alvos) {
+      let contato: string;
+      try {
+        contato = await this.#contatoDaMensagem(alvo.externaId);
+      } catch (erro) {
+        // Mensagem ou atendimento inexistente afeta só este alvo; credencial e rede afetam todos.
+        if (opcoes.aoFalhar === undefined || !(erro instanceof ZappyApiError) || erro.status !== 404) throw erro;
+        opcoes.aoFalhar(alvo);
+        continue;
       }
-      if (itens.length < tamanho) break;
+      if (lidos.has(contato)) continue;
+      lidos.add(contato);
+      for (let pagina = 1; pagina <= maxPaginas; pagina++) {
+        const corpo = await this.#get(`/api/messages?contactId=${contato}&dateFrom=${desde}&page=${pagina}&pageSize=${tamanho}`);
+        const itens = lista(corpo, ['messages', 'data', 'records']);
+        for (const bruto of itens) {
+          const m = objeto(bruto);
+          // O `contactId` é conferido também aqui: se o servidor ignorar o filtro, nada de fora entra.
+          if (m === null || m.fromMe !== false || texto(m.contactId) !== contato) continue;
+          const id = texto(m.id);
+          const criada = texto(m.createdAt);
+          if (id === null || criada === null || Number.isNaN(Date.parse(criada))) continue;
+          if (Date.parse(criada) < since.getTime()) continue;
+          recebidas.set(id, {
+            externaId: id,
+            de: alvo.numero,
+            texto: mask(texto(m.body) ?? ''),
+            recebidaEm: criada,
+            respostaA: texto(m.quotedMsgId),
+          });
+        }
+        if (itens.length < tamanho) break;
+      }
     }
-    return recebidas.sort((a, b) => a.recebidaEm.localeCompare(b.recebidaEm) || a.externaId.localeCompare(b.externaId));
+    return [...recebidas.values()].sort((a, b) => a.recebidaEm.localeCompare(b.recebidaEm) || a.externaId.localeCompare(b.externaId));
   }
 
-  async #numeroDoContato(contatoId: string): Promise<string | null> {
-    if (!/^[\w-]{1,64}$/.test(contatoId)) return null;
-    const corpo = await this.#get(`/api/contacts/${encodeURIComponent(contatoId)}`);
-    const o = objeto(corpo);
-    const c = objeto(o?.contact) ?? objeto(o?.data) ?? o;
-    const numero = texto(c?.number);
-    return numero === null ? null : numero.replace(/\D/g, '') || null;
+  /** Contato de uma mensagem enviada. Mensagens enviadas vêm sem `contactId`: ele sai do atendimento. */
+  async #contatoDaMensagem(externaId: string): Promise<string> {
+    const valido = (v: string | null): v is string => v !== null && /^[\w-]{1,64}$/.test(v);
+    if (!valido(externaId)) throw new ZappyApiError('ID de mensagem inválido.', null);
+    const envio = objeto(await this.#get(`/api/messages/${externaId}`));
+    const m = objeto(envio?.message) ?? objeto(envio?.data) ?? envio;
+    const direto = texto(m?.contactId);
+    if (valido(direto)) return direto;
+    const atendimento = texto(m?.ticketId);
+    if (valido(atendimento)) {
+      const corpo = objeto(await this.#get(`/api/tickets/${atendimento}`));
+      const t = objeto(corpo?.ticket) ?? objeto(corpo?.data) ?? corpo;
+      const contato = texto(t?.contactId) ?? texto(objeto(t?.contact)?.id);
+      if (valido(contato)) return contato;
+    }
+    throw new ZappyApiError(`Zappy: não foi possível identificar o contato da mensagem enviada ${externaId}.`, 404);
   }
 
   /**

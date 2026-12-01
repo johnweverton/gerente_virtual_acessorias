@@ -1,0 +1,11 @@
+{
+  "colaboradores": [
+    {"acessorias_user_id":"201","whatsapp":"5511900000201","lider_id":"210","modo_envio":"sombra"},
+    {"acessorias_user_id":"202","whatsapp":"5511900000202","lider_id":"210","modo_envio":"sombra"},
+    {"acessorias_user_id":"203","whatsapp":"5511900000203","lider_id":"211","modo_envio":"sombra"},
+    {"acessorias_user_id":"204","whatsapp":null,"lider_id":"212","modo_envio":"sombra"},
+    {"acessorias_user_id":"210","whatsapp":"5511900000210","lider_id":null,"modo_envio":"sombra"},
+    {"acessorias_user_id":"211","whatsapp":"5511900000211","lider_id":null,"modo_envio":"sombra"},
+    {"acessorias_user_id":"212","whatsapp":"5511900000212","lider_id":null,"modo_envio":"sombra"}
+  ]
+}

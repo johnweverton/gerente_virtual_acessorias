@@ -17,6 +17,7 @@ import {
   AcessoriasQueryError,
   AcessoriasRateLimitError,
 } from './errors.js';
+import { ehEmpresaComEntregas } from './mapper.js';
 import { type Now, type Sleep, realSleep, SlidingWindowRateLimiter } from './rate-limiter.js';
 
 /** Subconjunto de `Response` usado pelo cliente (facilita fakes). */
@@ -152,11 +153,11 @@ export class AcessoriasClient {
   // ---- recursos (pesquisa §2.1) ----
 
   users(options: ListOptions = {}): Promise<RawRecord[]> {
-    return this.listAll('/users', options.query);
+    return this.listAll('/users/ListAll', options.query);
   }
 
   departments(options: ListOptions = {}): Promise<RawRecord[]> {
-    return this.listAll('/departments', options.query);
+    return this.listAll('/departments/ListAll', options.query);
   }
 
   companies(options: ListOptions = {}): Promise<RawRecord[]> {
@@ -169,6 +170,16 @@ export class AcessoriasClient {
 
   processes(options: ListOptions = {}): Promise<RawRecord[]> {
     return this.listAll('/processes/ListAll', options.query);
+  }
+
+  /** Detalhe de uma solicitação (traz os comentários). */
+  requestDetail(id: string): Promise<RawRecord> {
+    return this.#detalhe(`/requests/${encodeURIComponent(id)}`);
+  }
+
+  /** Detalhe de um processo (traz os passos). */
+  processDetail(id: string): Promise<RawRecord> {
+    return this.#detalhe(`/processes/${encodeURIComponent(id)}`);
   }
 
   /** `deliveries` exige `DtLastDH` de hoje ou ontem; outro valor é rejeitado localmente (CON-3). */
@@ -187,18 +198,23 @@ export class AcessoriasClient {
         ),
       );
     }
-    return this.listAll('/deliveries/ListAll', { ...options.query, DtLastDH: informado });
+    // Página com uma só empresa chega como objeto, não como lista (observado em 2026-11-30).
+    return this.listAll('/deliveries/ListAll', { ...options.query, DtLastDH: informado }, ehEmpresaComEntregas);
   }
 
   // ---- núcleo HTTP ----
 
   /** Percorre `Pagina` = 1, 2, ... até lista vazia e devolve todos os registros em ordem. */
-  async listAll(path: string, query: Query = {}): Promise<RawRecord[]> {
+  async listAll(
+    path: string,
+    query: Query = {},
+    registroUnico?: (corpo: unknown) => boolean,
+  ): Promise<RawRecord[]> {
     const registros: RawRecord[] = [];
     let anterior: string | null = null;
     for (let pagina = 1; pagina <= this.#maxPages; pagina++) {
       const corpo = await this.get(path, { ...query, Pagina: pagina });
-      const lista = corpo ?? [];
+      const lista: unknown = registroUnico?.(corpo) === true ? [corpo] : (corpo ?? []);
       if (!Array.isArray(lista)) {
         throw new AcessoriasApiError(
           this.#sanitize(`Resposta inesperada em ${path} (página ${pagina}): esperava lista.`),
@@ -262,6 +278,16 @@ export class AcessoriasClient {
 
       return this.#parse(path, await resposta.text());
     }
+  }
+
+  /** A API devolve o detalhe como lista com um item (aceita também o objeto direto). */
+  async #detalhe(path: string): Promise<RawRecord> {
+    const corpo = await this.get(path);
+    const registro: unknown = Array.isArray(corpo) ? corpo[0] : corpo;
+    if (!isRecord(registro)) {
+      throw new AcessoriasApiError(this.#sanitize(`Detalhe vazio ou inesperado em ${path}.`), path);
+    }
+    return registro;
   }
 
   #parse(path: string, texto: string): unknown {

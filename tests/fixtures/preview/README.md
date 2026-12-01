@@ -1,12 +1,14 @@
 # Fixtures de exemplo do `gerente-virtual preview`
 
-> **FORMATO NÃO CONFIRMADO COM DADO REAL** (risco R1, Decisão do PO 4). Mesmos nomes de
-> campos de `tests/fixtures/acessorias/`; todo o conhecimento de campos fica em `src/acessorias/mapper.ts`.
+> Formato conferido com a API real em 2026-11-30 (Story 2.7). Todo o conhecimento de nomes de
+> campos fica em `src/acessorias/mapper.ts`. Os dados são fictícios.
 
 Escritório fictício (nomes, CNPJs, telefones e e-mails inventados; domínios `.invalid`).
 Data de referência sugerida: `2026-11-28`. Os comentários contêm **segredos fictícios
 plantados** (senha, login, Bearer, chave de API e CPFs de teste), listados em
 `tests/helpers/secret-scan.ts`; nenhum deles pode aparecer na saída do CLI.
+
+A API não informa líder nem WhatsApp: eles vêm do `cadastro-time.json` desta pasta.
 
 | Item | Cenário esperado (regras.v1) |
 |---|---|

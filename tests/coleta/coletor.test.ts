@@ -7,13 +7,16 @@ import { SAIDA, main, type FetchCli } from '#src/cli/index.js';
 import { semBom } from '#src/cli/fixtures.js';
 import {
   RECURSOS,
-  coletar,
+  coletar as coletarComRegras,
   gravarJsonAtomico,
   lerCursor,
+  listarSemRepetir,
+  MAX_JANELAS,
   mascararProfundo,
   mesclarEmpresas,
   renderColeta,
   type FonteAcessorias,
+  type OpcoesColeta,
 } from '#src/coleta/index.js';
 import { mask } from '#src/privacy/index.js';
 import { SEGREDOS_PLANTADOS, expectSemSegredos } from '../helpers/secret-scan.js';
@@ -32,10 +35,25 @@ afterAll(() => {
 
 const DATA = '2026-11-28';
 const agora = () => new Date('2026-11-28T11:00:00Z');
+const ENCERRADOS = { solicitacao: ['Concluída'] };
+const coletar = (o: Omit<OpcoesColeta, 'encerrados'>) => coletarComRegras({ encerrados: ENCERRADOS, ...o });
+const EXTRAS = { contacts: '', departments: '', registrationData: '' };
 
-function fonteFalsa(sobrescrever: Partial<Record<keyof FonteAcessorias, () => Promise<RawRecord[]>>> = {}) {
+/** Detalhe falso: o registro das fixtures já traz os comentários e passos. */
+const detalheDe = (arquivo: string, campo: string, id: string): RawRecord => {
+  const r = ler(arquivo).find((x) => x[campo] === id);
+  if (r === undefined) throw new Error(`sem ${id}`);
+  return r;
+};
+
+type Listagem = Exclude<keyof FonteAcessorias, 'requestDetail' | 'processDetail'>;
+
+function fonteFalsa(
+  sobrescrever: Partial<Record<Listagem, () => Promise<RawRecord[]>>> = {},
+  detalhes: Partial<Pick<FonteAcessorias, 'requestDetail' | 'processDetail'>> = {},
+) {
   const chamadas: { recurso: string; opcoes: unknown }[] = [];
-  const base: Record<keyof FonteAcessorias, RawRecord[]> = {
+  const base: Record<Listagem, RawRecord[]> = {
     users: ler('users.json'),
     departments: ler('departments.json'),
     companies: ler('companies.json'),
@@ -44,7 +62,7 @@ function fonteFalsa(sobrescrever: Partial<Record<keyof FonteAcessorias, () => Pr
     deliveries: ler('deliveries.json'),
   };
   const fonte = Object.fromEntries(
-    (Object.keys(base) as (keyof FonteAcessorias)[]).map((k) => [
+    (Object.keys(base) as Listagem[]).map((k) => [
       k,
       (opcoes?: unknown) => {
         chamadas.push({ recurso: k, opcoes });
@@ -53,6 +71,14 @@ function fonteFalsa(sobrescrever: Partial<Record<keyof FonteAcessorias, () => Pr
       },
     ]),
   ) as unknown as FonteAcessorias;
+  fonte.requestDetail = (id) => {
+    chamadas.push({ recurso: 'requestDetail', opcoes: id });
+    return detalhes.requestDetail?.(id) ?? Promise.resolve(detalheDe('requests.json', 'SolID', id));
+  };
+  fonte.processDetail = (id) => {
+    chamadas.push({ recurso: 'processDetail', opcoes: id });
+    return detalhes.processDetail?.(id) ?? Promise.resolve(detalheDe('processes.json', 'ProcID', id));
+  };
   return { fonte, chamadas };
 }
 
@@ -65,7 +91,7 @@ describe('mascararProfundo / mesclarEmpresas / gravarJsonAtomico', () => {
   it('mescla empresas por ID: a nova substitui a anterior; sem ID entra como veio', () => {
     const [a, b] = ler('companies.json');
     if (a === undefined || b === undefined) throw new Error('fixtures sem empresas');
-    const nova = { ...a, EmpNome: 'Nova' };
+    const nova = { ...a, Razao: 'Nova' };
     expect(mesclarEmpresas([a, b], [nova, { semId: true }])).toEqual([nova, b, { semId: true }]);
   });
 
@@ -96,7 +122,7 @@ describe('coletar (AC 1 a 6)', () => {
     expect(execucao).toMatchObject({ run_id: 'run-1', status: 'ok' });
     expect((await lerCursor(d)).recursos).toEqual(Object.fromEntries(RECURSOS.map((x) => [x, DATA])));
     const deliveries = chamadas.find((c) => c.recurso === 'deliveries')?.opcoes;
-    expect(deliveries).toEqual({ dtLastDH: '2026-11-27', query: { DtInitial: '2026-10-28', DtFinal: '2026-12-29' } });
+    expect(deliveries).toEqual({ dtLastDH: '2026-11-27', query: { DtInitial: '2026-10-28', DtFinal: '2026-12-29', config: '' } });
     // Nenhum segredo plantado nas fixtures chega ao disco (FR-8).
     const gravado = RECURSOS.map((rec) => readFileSync(join(d, DATA, `${rec}.json`), 'utf8'));
     expectSemSegredos(gravado, SEGREDOS_PLANTADOS);
@@ -106,13 +132,13 @@ describe('coletar (AC 1 a 6)', () => {
     const d = tmp();
     await coletar({ fonte: fonteFalsa().fonte, pasta: d, data: '2026-11-27', runId: 'run-0', agora: () => new Date('2026-11-27T11:00:00Z') });
     const total = ler('companies.json').length;
-    const alterada = { ...ler('companies.json')[0], EmpNome: 'Nome Atualizado' };
+    const alterada = { ...ler('companies.json')[0], Razao: 'Nome Atualizado' };
     const { fonte, chamadas } = fonteFalsa({ companies: () => Promise.resolve([alterada]) });
     const r = await coletar({ fonte, pasta: d, data: DATA, runId: 'run-2', agora });
     expect(r.recursos.companies).toEqual({ modo: 'incremental', registros: total });
-    expect(chamadas.find((c) => c.recurso === 'companies')?.opcoes).toEqual({ query: { DtLastDH: '2026-11-27' } });
+    expect(chamadas.find((c) => c.recurso === 'companies')?.opcoes).toEqual({ query: { ...EXTRAS, DtLastDH: '2026-11-27' } });
     const empresas = JSON.parse(readFileSync(join(d, DATA, 'companies.json'), 'utf8')) as RawRecord[];
-    expect(empresas.filter((e) => e.EmpNome === 'Nome Atualizado')).toHaveLength(1);
+    expect(empresas.filter((e) => e.Razao === 'Nome Atualizado')).toHaveLength(1);
     expect(r.avisos).toEqual([]);
   });
 
@@ -122,7 +148,7 @@ describe('coletar (AC 1 a 6)', () => {
     const { fonte, chamadas } = fonteFalsa();
     const r = await coletar({ fonte, pasta: d, data: DATA, runId: 'b', agora, completo: true });
     expect(r.recursos.companies?.modo).toBe('completo');
-    expect(chamadas.find((c) => c.recurso === 'companies')?.opcoes).toEqual({});
+    expect(chamadas.find((c) => c.recurso === 'companies')?.opcoes).toEqual({ query: EXTRAS });
   });
 
   it('avisa quando a janela de deliveries (CON-3) foi perdida', async () => {
@@ -168,6 +194,135 @@ describe('coletar (AC 1 a 6)', () => {
   });
 });
 
+describe('detalhes e paginação instável (Story 2.7)', () => {
+  const idsDe = (chamadas: { recurso: string; opcoes: unknown }[], recurso: string) =>
+    chamadas.filter((c) => c.recurso === recurso).map((c) => c.opcoes);
+  const lerFoto = (d: string, arquivo: string) => JSON.parse(readFileSync(join(d, DATA, arquivo), 'utf8')) as RawRecord[];
+
+  it('busca o detalhe só das solicitações abertas e dos processos em andamento atrasados, e anexa', async () => {
+    const d = tmp();
+    const semDetalhe = (arquivo: string, campo: string) => () =>
+      Promise.resolve(ler(arquivo).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== campo))));
+    const { fonte, chamadas } = fonteFalsa({
+      requests: semDetalhe('requests.json', 'SolInteracoes'),
+      processes: semDetalhe('processes.json', 'ProcPassos'),
+    });
+    const r = await coletar({ fonte, pasta: d, data: DATA, runId: 'x', agora });
+    const sols = idsDe(chamadas, 'requestDetail');
+    expect(sols).toContain('9101');
+    expect(sols).not.toContain('9109');
+    // 7103 está concluído e 7104 tem previsão futura.
+    expect(idsDe(chamadas, 'processDetail')).toEqual(['7101', '7102']);
+    expect(r.recursos.requests?.detalhes).toBe(sols.length);
+    expect(r.recursos.processes?.detalhes).toBe(2);
+    expect(renderColeta(r)).toContain('2 detalhe(s)');
+    expect(lerFoto(d, 'requests.json').find((x) => x.SolID === '9101')?.SolInteracoes).toBeDefined();
+    expect(lerFoto(d, 'processes.json').find((x) => x.ProcID === '7101')?.ProcPassos).toBeDefined();
+  });
+
+  it('falha no detalhe de uma solicitação derruba só o recurso requests', async () => {
+    const d = tmp();
+    const { fonte } = fonteFalsa({}, { requestDetail: () => Promise.reject(new Error('timeout')) });
+    const r = await coletar({ fonte, pasta: d, data: DATA, runId: 'x', agora });
+    expect(r.status).toBe('parcial');
+    expect(r.recursos.requests?.erro).toContain('timeout');
+    expect(existsSync(join(d, DATA, 'requests.json'))).toBe(false);
+    expect(existsSync(join(d, DATA, 'processes.json'))).toBe(true);
+  });
+
+  it('falha no detalhe de processo vira aviso e mantém o registro', async () => {
+    const d = tmp();
+    const { fonte } = fonteFalsa({}, { processDetail: () => Promise.reject(new Error('timeout')) });
+    const r = await coletar({ fonte, pasta: d, data: DATA, runId: 'x', agora });
+    expect(r.status).toBe('ok');
+    expect(r.avisos.join(' ')).toContain('2 processo(s) ficaram sem o passo atual');
+    expect(lerFoto(d, 'processes.json')).toHaveLength(ler('processes.json').length);
+  });
+
+  it('401 no detalhe de processo interrompe a coleta', async () => {
+    const { fonte, chamadas } = fonteFalsa({}, { processDetail: () => Promise.reject(new AcessoriasHttpError('HTTP 401', '/processes/1', 401)) });
+    const r = await coletar({ fonte, pasta: tmp(), data: DATA, runId: 'x', agora });
+    expect(r.status).toBe('falhou');
+    expect(chamadas.map((c) => c.recurso)).not.toContain('deliveries');
+  });
+
+  it('semPassos não busca detalhe de processo', async () => {
+    const { fonte, chamadas } = fonteFalsa();
+    const r = await coletar({ fonte, pasta: tmp(), data: DATA, runId: 'x', agora, semPassos: true });
+    expect(r.status).toBe('ok');
+    expect(idsDe(chamadas, 'processDetail')).toEqual([]);
+  });
+
+  describe('listarSemRepetir (AC 8)', () => {
+    const p = (...ids: number[]) => ids.map((i) => ({ ProcID: String(i) }));
+    const idsDeLista = (l: RawRecord[]) => l.map((r) => r.ProcID).sort();
+
+    /** Fonte que reproduz o defeito: a listagem geral troca itens por repetidos; janelas pequenas não. */
+    function fonteComJanelas(geral: RawRecord[], janela: (de: string, ate: string) => RawRecord[]) {
+      const consultas: [string, string][] = [];
+      const listar = (o?: { query?: Record<string, string | number> }) => {
+        if (o?.query === undefined) return Promise.resolve(geral);
+        const de = String(o.query.ProcInicioIni);
+        const ate = String(o.query.ProcInicioFim);
+        consultas.push([de, ate]);
+        return Promise.resolve(janela(de, ate));
+      };
+      return { listar, consultas };
+    }
+
+    it('sem repetidos: uma leitura só, sem aviso', async () => {
+      const f = fonteComJanelas([...p(1, 2), { semId: true }], () => []);
+      const avisos: string[] = [];
+      expect(await listarSemRepetir('processes', f.listar, DATA, avisos)).toEqual([...p(1, 2), { semId: true }]);
+      expect(f.consultas).toEqual([]);
+      expect(avisos).toEqual([]);
+    });
+
+    it('com repetidos: divide as janelas até recuperar todos', async () => {
+      const dias: Record<string, number> = { '2026-01-10': 1, '2026-11-01': 2, '2026-11-02': 3, '2026-11-03': 4 };
+      // Janela com mais de 2 itens também omite um (repetindo o primeiro).
+      const f = fonteComJanelas([...p(1, 1, 2, 2), { semId: true }], (de, ate) => {
+        const dentro = p(...Object.entries(dias).filter(([d]) => d >= de && d <= ate).map(([, i]) => i));
+        const [primeiro] = dentro;
+        return dentro.length > 2 && primeiro !== undefined ? [...dentro.slice(0, -1), primeiro] : dentro;
+      });
+      const avisos: string[] = [];
+      const r = await listarSemRepetir('processes', f.listar, DATA, avisos);
+      expect(idsDeLista(r.filter((x) => 'ProcID' in x))).toEqual(['1', '2', '3', '4']);
+      expect(r).toHaveLength(5);
+      expect(avisos).toEqual(['processes: a listagem repete registros; 2 item(ns) omitidos foram recuperados por consultas por data.']);
+      expect(f.consultas[0]?.[0]).toBe('2000-01-01');
+    });
+
+    it('o que não puder ser recuperado é informado com a quantidade', async () => {
+      const f = fonteComJanelas(p(1, 1, 1), () => []);
+      const avisos: string[] = [];
+      expect(await listarSemRepetir('processes', f.listar, DATA, avisos)).toEqual(p(1));
+      expect(f.consultas).toHaveLength(1);
+      expect(avisos[0]).toContain('2 de 3 item(ns) não foram recuperados');
+    });
+
+    it('janela de um dia que repete não é dividida, e há um teto de consultas', async () => {
+      const f = fonteComJanelas(p(...Array.from({ length: 400 }, () => 1)), () => p(1, 1));
+      const avisos: string[] = [];
+      await listarSemRepetir('processes', f.listar, DATA, avisos);
+      expect(f.consultas).toHaveLength(MAX_JANELAS);
+      expect(f.consultas.some(([de, ate]) => de === ate)).toBe(true);
+      expect(avisos[0]).toContain('399 de 400');
+    });
+
+    it('solicitações usam o filtro de data de abertura', async () => {
+      const consultas: unknown[] = [];
+      const listar = (o?: unknown) => {
+        consultas.push(o);
+        return Promise.resolve(o === undefined ? [{ SolID: 'a' }, { SolID: 'a' }] : [{ SolID: 'b' }]);
+      };
+      await listarSemRepetir('requests', listar, DATA, []);
+      expect(consultas[1]).toMatchObject({ query: { SolAberturaIni: '2000-01-01' } });
+    });
+  });
+});
+
 describe('configuração (AC 1)', () => {
   it('lê e valida o ambiente sem expor valores', () => {
     expect(configAcessoriasDoAmbiente({ ACESSORIAS_BASE_URL: 'https://api.exemplo.invalid/', ACESSORIAS_API_TOKEN: ' t0k ' })).toEqual({
@@ -186,8 +341,8 @@ describe('configuração (AC 1)', () => {
 describe('CLI coletar → preview (AC 8)', () => {
   const ENV = { ACESSORIAS_BASE_URL: 'https://api.exemplo.invalid', ACESSORIAS_API_TOKEN: 'token-ficticio-coleta-123' };
   const ROTAS: Record<string, string> = {
-    '/users': 'users.json',
-    '/departments': 'departments.json',
+    '/users/ListAll': 'users.json',
+    '/departments/ListAll': 'departments.json',
     '/companies/ListAll': 'companies.json',
     '/requests/ListAll': 'requests.json',
     '/processes/ListAll': 'processes.json',
@@ -202,7 +357,13 @@ describe('CLI coletar → preview (AC 8)', () => {
       const u = new URL(url);
       const arquivo = ROTAS[u.pathname];
       const pagina = Number(u.searchParams.get('Pagina') ?? '1');
-      const corpo = arquivo === undefined || pagina > 1 ? [] : ler(arquivo);
+      const detalhe = /^\/(requests|processes)\/(\d+)$/u.exec(u.pathname);
+      const corpo =
+        detalhe !== null
+          ? [detalheDe(`${detalhe[1] ?? ''}.json`, detalhe[1] === 'requests' ? 'SolID' : 'ProcID', detalhe[2] ?? '')]
+          : arquivo === undefined || pagina > 1
+            ? []
+            : ler(arquivo);
       return Promise.resolve({ status, ok: status < 300, text: () => Promise.resolve(JSON.stringify(corpo)) });
     };
     return { fn, urls };
@@ -232,7 +393,8 @@ describe('CLI coletar → preview (AC 8)', () => {
     expect(urls.every((u) => u.startsWith('https://api.exemplo.invalid/'))).toBe(true);
     expect(c.stdout + readFileSync(join(d, DATA, 'execucao.json'), 'utf8')).not.toContain(ENV.ACESSORIAS_API_TOKEN);
 
-    // estado.json não vem da Acessórias: copia o das fixtures para comparar as mesmas decisões.
+    // estado.json e cadastro-time.json não vêm da Acessórias: copia os das fixtures para comparar.
+    writeFileSync(join(d, DATA, 'cadastro-time.json'), readFileSync(join(FIXTURES, 'cadastro-time.json')));
     writeFileSync(join(d, DATA, 'estado.json'), readFileSync(join(FIXTURES, 'estado.json')));
     const sobreColeta = await rodar(['preview', '--fixtures', join(d, DATA), '--data', DATA, '--formato', 'json'], fn);
     const sobreFixtures = await rodar(['preview', '--fixtures', FIXTURES, '--data', DATA, '--formato', 'json'], fn);
@@ -248,6 +410,17 @@ describe('CLI coletar → preview (AC 8)', () => {
     for (const argv of [['coletar'], ['coletar', '--saida', d, '--fixtures', 'x'], ['preview', '--fixtures', 'x', '--data', DATA, '--completo']]) {
       expect((await rodar(argv, fetchApi().fn)).codigo, argv.join(' ')).toBe(SAIDA.argumentos);
     }
+  });
+
+  it('--sem-passos não consulta detalhe de processo; só vale para coletar', async () => {
+    const { fn, urls } = fetchApi();
+    const r = await rodar(['coletar', '--saida', tmp(), '--data', DATA, '--sem-passos'], fn);
+    expect(r.codigo).toBe(SAIDA.ok);
+    const caminhos = urls.map((u) => new URL(u).pathname);
+    expect(caminhos.some((c) => /^\/processes\/\d+$/u.test(c))).toBe(false);
+    expect(caminhos).toContain('/requests/9101');
+    const errado = await rodar(['preview', '--fixtures', 'x', '--data', DATA, '--sem-passos'], fn);
+    expect(errado.codigo).toBe(SAIDA.argumentos);
   });
 
   it('401 → falhou, código 4; sem variáveis → código 4', async () => {

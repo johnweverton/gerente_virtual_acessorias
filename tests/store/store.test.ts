@@ -112,6 +112,22 @@ describe.each(FABRICAS)('contrato do Store: %s (AC 1, 3, 6, 7)', (_nome, criar) 
   });
 });
 
+describe('aplicarEnvio com vários destinatários (Story 2.10)', () => {
+  it('a mesma rodada conta uma cobrança por item; o retorno do meio-dia conta outra', async () => {
+    const s = new InMemoryStore();
+    const decisao_ids = ['run-1:solicitacao:9101'];
+    expect(await aplicarEnvio(s, msg({ id: 'm1', decisao_ids }), '2026-11-28')).toBe(1);
+    expect(await aplicarEnvio(s, msg({ id: 'm2', destinatario: '202', decisao_ids }), '2026-11-28')).toBe(0);
+    expect(await s.estado.obter('solicitacao', '9101')).toMatchObject({ vezesCobrado: 1 });
+    expect(await aplicarEnvio(s, msg({ id: 'm3', template: 'retorno', decisao_ids }), '2026-11-28')).toBe(1);
+    expect(await aplicarEnvio(s, msg({ id: 'm4', destinatario: '202', template: 'retorno', decisao_ids }), '2026-11-28')).toBe(0);
+    expect(await s.estado.obter('solicitacao', '9101')).toMatchObject({ vezesCobrado: 2 });
+    // QA-07: nova execução no mesmo dia não conta de novo; no dia seguinte, sim.
+    expect(await aplicarEnvio(s, msg({ id: 'm5', decisao_ids: ['run-2:solicitacao:9101'] }), '2026-11-28')).toBe(0);
+    expect(await aplicarEnvio(s, msg({ id: 'm6', decisao_ids: ['run-3:solicitacao:9101'] }), '2026-11-29')).toBe(1);
+  });
+});
+
 describe('itemDaDecisao', () => {
   it.each([
     ['run-x:solicitacao:9101', { itemTipo: 'solicitacao', itemId: '9101' }],

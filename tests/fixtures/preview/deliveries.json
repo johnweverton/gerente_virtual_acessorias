@@ -1,4 +1,4 @@
 [
-  { "EntID": 8101, "EmpID": 501, "EntObrigacao": "DAS - Simples Nacional", "EntTipo": "Guia", "EntDtVencimento": "20/11/2026", "EntSituacao": "Pendente", "EntRespID": 201 },
-  { "EntID": 8102, "EmpID": 505, "EntObrigacao": "EFD-Contribuições", "EntTipo": "Declaração", "EntDtVencimento": "2026-11-10", "EntSituacao": "Atrasada", "EntRespID": 202 }
+  {"ID":"501","Identificador":"12.345.678/0001-90","Razao":"Padaria Pão Dourado Ltda","Entregas":[{"Nome":"DAS - Simples Nacional","EntDtPrazo":"20/11/2026","Status":"Pendente","Config":{"EntID":"8101","Tipo":"O","RespPrazoID":"201"}}]},
+  {"ID":"505","Identificador":"56.789.012/0001-34","Razao":"Transportes Estrada Livre Ltda","Entregas":[{"Nome":"EFD-Contribuições","EntDtPrazo":"2026-11-10","Status":"Atrasada","Config":{"EntID":"8102","Tipo":"O","RespPrazoID":"202"}}]}
 ]

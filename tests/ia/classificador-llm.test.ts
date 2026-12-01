@@ -262,7 +262,7 @@ describe('preview --classificador (AC 7, 9)', () => {
     const requests = JSON.parse(readFileSync(join(pasta, 'requests.json'), 'utf8')) as Record<string, unknown>[];
     const encerrada = requests.find((r) => r.SolStatus === 'Concluída');
     if (encerrada === undefined) throw new Error('fixture sem solicitação concluída');
-    encerrada.SolInteracoes = [{ IntID: 777, IntAutorID: 201, IntTexto: 'Concluído e arquivado.', IntData: '27/11/2026 09:00' }];
+    encerrada.SolInteracoes = [[{ CmtUsuario: 'Ana Souza', CmtDH: '27/11/2026 09:00', CmtText: 'Concluído e arquivado.' }]];
     writeFileSync(join(pasta, 'requests.json'), JSON.stringify(requests));
     const base = ['preview', '--fixtures', pasta, '--data', '2026-11-28'];
     const dados = await lerFixtures(pasta);

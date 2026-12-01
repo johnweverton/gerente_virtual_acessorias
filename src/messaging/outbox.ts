@@ -7,13 +7,13 @@ import { createHash } from 'node:crypto';
 import type { DataHoraISO, Mensagem, StatusMensagem } from '#src/domain/index.js';
 
 /**
- * Transições válidas (Arq §4.5): fluxo linear + `rascunho → descartada`.
+ * Transições válidas (Arq §4.5): fluxo linear + `rascunho|aprovada → descartada`.
  * Story 2.1: a entrega pode falhar depois do envio (`enviada|entregue → falhou`, ex.: janela de 24h);
  * `falhou → aprovada` permite reaprovar para reenvio.
  */
 export const TRANSICOES: Readonly<Record<StatusMensagem, readonly StatusMensagem[]>> = {
   rascunho: ['aprovada', 'descartada'],
-  aprovada: ['enviada'],
+  aprovada: ['enviada', 'descartada'],
   enviada: ['entregue', 'falhou'],
   entregue: ['lida', 'falhou'],
   lida: ['respondida'],
@@ -71,6 +71,18 @@ export function chaveIdempotencia(destinatario: string, data: string, itemIds: r
   const itens = [...new Set(itemIds)].sort();
   const base = JSON.stringify([destinatario, data, itens]);
   return createHash('sha256').update(base).digest('hex');
+}
+
+/**
+ * Chave de idempotência para registrar uma mensagem: a própria, ou uma variante quando a
+ * mensagem anterior com ela foi descartada (permite gerar de novo no mesmo dia).
+ */
+export async function chaveLivre(repo: Pick<OutboxRepository, 'porChave'>, chave: string): Promise<string> {
+  for (let n = 0; ; n++) {
+    const candidata = n === 0 ? chave : createHash('sha256').update(`${chave}:${n}`).digest('hex');
+    const existente = await repo.porChave(candidata);
+    if (existente === undefined || existente.status !== 'descartada') return candidata;
+  }
 }
 
 export interface ResultadoRegistro {

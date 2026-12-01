@@ -1,0 +1,45 @@
+schema: 1
+story: "2.7"
+story_title: "Adequar a coleta ao formato real da Acessórias"
+gate: CONCERNS
+status_reason: >-
+  ACs atendidos. DADOS-001 corrigido e verificado com dado real (564 de 564 processos; 28 recuperados).
+  lint, typecheck, build e 663 testes verdes; decisões do preview sobre as fixtures inalteradas.
+  Ressalvas abaixo, nenhuma impede o uso assistido.
+reviewer: "Quinn (Test Architect) — mesma sessão que implementou (revisão não independente)"
+reviewed_revision: "3caa828"
+updated: "2026-11-30"
+resolved_issues:
+  - id: DADOS-001
+    severity: high
+    finding: "A coleta perdia 28 de 564 processos."
+    resolution: "Listagem completada por janelas de data, com aviso da quantidade recuperada ou faltante."
+top_issues:
+  - id: REGRA-002
+    severity: medium
+    finding: >-
+      369 de 460 itens saem como grave (30+ dias de atraso). Sem líderes no cadastro-time.json, não há
+      escalonamento; com líderes, eles recebem a maior parte da carteira.
+    suggested_action: "Gestor revisar as regras provisórias e a limpeza de processos antigos antes do primeiro envio."
+  - id: DADOS-002
+    severity: medium
+    finding: >-
+      Autor de comentário é casado por nome: o único comentário de solicitação aberta ficou sem autor
+      (na amostra da sondagem, 5 de 10 não casaram). Responsável de solicitação com vários nomes: só o primeiro ativo.
+    suggested_action: "Acompanhar na rodada assistida; decidir se todos os responsáveis devem ser cobrados."
+  - id: DADOS-003
+    severity: low
+    finding: "Não observados em dado real: prazo preenchido em solicitação e passos de processo de outros tipos."
+    suggested_action: "Conferir quando surgirem."
+  - id: PERF-001
+    severity: low
+    finding: "A coleta completa levou 8 min 15 s; cresce com o número de processos atrasados."
+    suggested_action: "Agendar a das 05h com folga (2.9) e usar --sem-passos no meio-dia."
+  - id: DOC-001
+    severity: low
+    finding: ".env.example não mostra que ACESSORIAS_BASE_URL precisa de https:// (o .env foi preenchido sem)."
+    suggested_action: "Acrescentar o exemplo https://api.acessorias.com no comentário."
+  - id: PROC-001
+    severity: low
+    finding: "Revisão não independente e CodeRabbit não executado (WSL não inicia)."
+    suggested_action: "Revisão de outra pessoa ou sessão antes do push."

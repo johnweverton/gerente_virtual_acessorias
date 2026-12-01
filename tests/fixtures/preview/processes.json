@@ -1,6 +1,70 @@
 [
-  { "ProcID": 7101, "EmpID": 503, "ProcMatriz": "Abertura de empresa", "ProcPassoAtual": "Registro na Junta Comercial", "ProcRespID": 201, "ProcDtPrazo": "14/11/2026", "ProcStatus": "Em andamento" },
-  { "ProcID": 7102, "EmpID": 506, "ProcMatriz": "Alteração contratual", "ProcPassoAtual": "Assinatura dos sócios", "ProcRespID": 202, "ProcDtPrazo": "2026-11-27", "ProcStatus": "Em andamento" },
-  { "ProcID": 7103, "EmpID": 502, "ProcMatriz": "Encerramento de empresa", "ProcPassoAtual": "Baixa na Receita Federal", "ProcRespID": 201, "ProcDtPrazo": "01/11/2026", "ProcStatus": "Concluído" },
-  { "ProcID": 7104, "EmpID": 508, "ProcMatriz": "Admissão em lote", "ProcPassoAtual": "Exames admissionais", "ProcRespID": 203, "ProcDtPrazo": "2026-12-10", "ProcStatus": "Em andamento" }
+  {
+    "ProcID": "7101",
+    "EmpID": "503",
+    "ProcNome": "Abertura de empresa",
+    "ProcGestor": "201",
+    "ProcConclusao": "14/11/2026",
+    "ProcStatus": "Em andamento",
+    "ProcPassos": [
+      [
+        {
+          "Tipo": "Passo simples",
+          "Status": "Pendente",
+          "Nome": "Registro na Junta Comercial"
+        }
+      ]
+    ]
+  },
+  {
+    "ProcID": "7102",
+    "EmpID": "506",
+    "ProcNome": "Alteração contratual",
+    "ProcGestor": "202",
+    "ProcConclusao": "27/11/2026",
+    "ProcStatus": "Em andamento",
+    "ProcPassos": [
+      [
+        {
+          "Tipo": "Passo simples",
+          "Status": "Pendente",
+          "Nome": "Assinatura dos sócios"
+        }
+      ]
+    ]
+  },
+  {
+    "ProcID": "7103",
+    "EmpID": "502",
+    "ProcNome": "Encerramento de empresa",
+    "ProcGestor": "201",
+    "ProcConclusao": "01/11/2026",
+    "ProcStatus": "Concluído",
+    "ProcPassos": [
+      [
+        {
+          "Tipo": "Passo simples",
+          "Status": "Pendente",
+          "Nome": "Baixa na Receita Federal"
+        }
+      ]
+    ]
+  },
+  {
+    "ProcID": "7104",
+    "EmpID": "508",
+    "ProcNome": "Admissão em lote",
+    "ProcGestor": "203",
+    "ProcConclusao": "10/12/2026",
+    "ProcStatus": "Em andamento",
+    "ProcPassos": [
+      [
+        {
+          "Tipo": "Passo simples",
+          "Status": "Pendente",
+          "Nome": "Exames admissionais"
+        }
+      ]
+    ]
+  }
 ]

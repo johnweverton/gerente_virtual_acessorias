@@ -1,0 +1,31 @@
+schema: 1
+story: "2.13"
+story_title: "Layout das mensagens no WhatsApp"
+gate: CONCERNS
+status_reason: >-
+  ACs 1 a 5 atendidos; layout aprovado no celular pelo usuário e suspensão do bloco verificada em teste real. Ressalvas abaixo.
+  lint, typecheck, build e 779 testes verdes. QA independente: CONCERNS (retorno sem faixa de atraso e prazos).
+reviewer: "Quinn (Test Architect) — mesma sessão que implementou (revisão não independente)"
+reviewed_revision: "67ec56a (verificado sobre 67ec56a)"
+updated: "2026-12-01"
+top_issues:
+  - id: MSG-001
+    severity: medium
+    finding: >-
+      O número suspende o bloco inteiro; não há como contestar uma pendência só do bloco.
+    suggested_action: "Gestor confirmar que a contestação por bloco é suficiente."
+  - id: MSG-002
+    severity: low
+    finding: >-
+      "fila editar" mantém a numeração antiga: se o gestor remover ou reordenar blocos no texto, o número aponta para outro item.
+    suggested_action: "Avisar na edição ou recalcular a numeração."
+  - id: MSG-003
+    severity: low
+    finding: >-
+      Próximo dia útil ignora feriados; ações não graves seguem com prazo no mesmo dia.
+    suggested_action: "Tratar no calendário da 2.8."
+  - id: PROC-001
+    severity: low
+    finding: >-
+      Revisão não independente.
+    suggested_action: "Revisão de outra pessoa ou sessão antes do merge."

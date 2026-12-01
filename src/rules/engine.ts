@@ -18,7 +18,7 @@ import { HeuristicCommentClassifier } from './classifier.js';
 import { diasEntre, exigirHoje, parteData } from './dias.js';
 import { avaliarElegibilidade, type MotivoElegibilidade } from './eligibility.js';
 import { EstadoMotor, regraVersaoId } from './schema.js';
-import type { ClassificacaoComentarios, CommentClassifier, EstadoItem, Regras } from './types.js';
+import { itemSuspenso, type ClassificacaoComentarios, type CommentClassifier, type EstadoItem, type Regras } from './types.js';
 
 /** Ação por situação (Arq §4.2). */
 export const ACOES: Readonly<Record<Situacao, string>> = {
@@ -77,6 +77,7 @@ interface ItemGenerico {
   id: string;
   prazo: string | null;
   responsavel_id: string | null;
+  responsaveis_ids?: readonly string[];
   empresa_id: string | null;
   status: string;
 }
@@ -119,7 +120,14 @@ function avaliarItem(
       : datas.some((d) => d > (estado.ultimaCobrancaEm ?? ''));
 
   const motivos = new Map<Situacao, string>();
-  if (estado.discordanciaAberta) motivos.set('em_validacao', 'discordância aberta; gestor decide');
+  if (itemSuspenso(estado, ctx.hoje)) {
+    motivos.set(
+      'em_validacao',
+      estado.discordanciaAberta
+        ? 'discordância aberta; gestor decide'
+        : `discordância aceita pelo gestor; sem cobrança ${estado.dispensa?.ate ? `até ${estado.dispensa.ate}` : 'até ser reaberta'}`,
+    );
+  }
   if (estado.vezesCobrado >= K && !houveMovimento) {
     motivos.set(
       'sem_retorno',
@@ -157,10 +165,11 @@ function avaliarItem(
 
   let destinatarios: string[] = [];
   let publico: PublicoMensagem | null = 'interno';
-  const lider = liderDe(item.responsavel_id, ctx);
+  const responsaveis = item.responsaveis_ids ?? (item.responsavel_id === null ? [] : [item.responsavel_id]);
+  const lideres = responsaveis.map((r) => liderDe(r, ctx)).filter((l): l is string => l !== null);
   switch (situacao) {
     case 'parada':
-      destinatarios = item.responsavel_id === null ? [] : [item.responsavel_id];
+      destinatarios = [...responsaveis];
       break;
     case 'depende_colega':
       destinatarios = classificacao?.quem_trava_id === undefined ? [] : [classificacao.quem_trava_id];
@@ -170,11 +179,10 @@ function avaliarItem(
       publico = 'cliente';
       break;
     case 'grave':
-      destinatarios = [item.responsavel_id, lider].filter((d): d is string => d !== null);
-      destinatarios = [...new Set(destinatarios)];
+      destinatarios = [...new Set([...responsaveis, ...lideres])];
       break;
     case 'sem_retorno':
-      destinatarios = lider === null ? [] : [lider];
+      destinatarios = [...new Set(lideres)];
       break;
     case 'acompanhada':
     case 'orgao_publico_protocolo':

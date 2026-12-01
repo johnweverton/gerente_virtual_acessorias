@@ -50,6 +50,14 @@ const sete = (): Solicitacao[] => [
 ];
 
 describe('compositor por pessoa (AC 7)', () => {
+  it('solicitação com vários responsáveis gera cobrança para cada um e cita todos ao líder (Story 2.10)', () => {
+    const { mensagens } = cenario([sol('1', '2026-09-01', { responsaveis_ids: ['201', '202'] })]);
+    const corpo = (id: string) => mensagens.find((m) => m.destinatario === id)?.corpo ?? '';
+    expect(mensagens.map((m) => m.destinatario).sort()).toEqual(['201', '202', '210']);
+    for (const id of ['201', '202']) expect(corpo(id)).toContain('Atraso grave; trate como prioridade');
+    expect(corpo('210')).toContain('Atraso grave com Ana Souza e Bruno Lima; apoie');
+  });
+
   it('1 item (snapshot)', () => {
     const { mensagens } = cenario([sol('1', '2026-11-20', { titulo: 'Envio do extrato bancário' })]);
     expect(mensagens).toHaveLength(1);
@@ -64,19 +72,19 @@ describe('compositor por pessoa (AC 7)', () => {
     expect(ana?.corpo).toMatchSnapshot();
   });
 
-  it('7 itens (snapshot): mostra 4 e "E mais 3 itens."', () => {
+  it('7 itens (snapshot): mostra 4 e "E mais 3 pendências."', () => {
     const { mensagens } = cenario(sete());
     const ana = mensagens.find((m) => m.destinatario === '201');
     expect(ana?.itens).toHaveLength(7);
-    expect(ana?.corpo).toContain('E mais 3 itens.');
-    expect(ana?.corpo.match(/^\d\. /gmu)).toHaveLength(4);
+    expect(ana?.corpo).toContain('E mais 3 pendências.');
+    expect(ana?.corpo.match(/^\*\d\. /gmu)).toHaveLength(4);
     expect(ana?.decisao_ids).toHaveLength(7);
     expect(ana?.corpo).toMatchSnapshot();
   });
 
-  it('5 itens usa o singular "E mais 1 item."', () => {
+  it('5 itens usa o singular "E mais 1 pendência."', () => {
     const { mensagens } = cenario(sete().slice(0, 5));
-    expect(mensagens.find((m) => m.destinatario === '201')?.corpo).toContain('E mais 1 item.');
+    expect(mensagens.find((m) => m.destinatario === '201')?.corpo).toContain('E mais 1 pendência.');
   });
 
   it('ordena por gravidade (grave primeiro) e depois por mais dias de atraso', () => {
@@ -97,9 +105,9 @@ describe('compositor por pessoa (AC 7)', () => {
   it('grave vai ao responsável e ao líder, com ação diferente para cada um', () => {
     const { mensagens } = cenario([sol('2', '2026-10-01', { titulo: 'Regularização do CNPJ' })]);
     expect(mensagens.map((m) => m.destinatario)).toEqual(['201', '210']);
-    expect(mensagens[0]?.itens[0]?.acao).toBe('atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.');
-    expect(mensagens[1]?.itens[0]?.acao).toBe('atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.');
-    expect(mensagens[1]?.corpo).toMatch(/^Bom dia, Fernanda!/u);
+    expect(mensagens[0]?.itens[0]?.acao).toBe('atraso grave; trate como prioridade e informe o plano de conclusão até 30/11/2026.');
+    expect(mensagens[1]?.itens[0]?.acao).toBe('atraso grave com Ana Souza; apoie e defina o plano de conclusão até 30/11/2026.');
+    expect(mensagens[1]?.corpo).toMatch(/^\*Olá, Fernanda!\*/u);
   });
 
   it('sem_retorno vai ao líder e depende_colega ao colega que trava', () => {
@@ -155,7 +163,7 @@ describe('compositor por pessoa (AC 7)', () => {
     const [m] = compor(entrada);
     expect(m?.nome).toBe('777');
     expect(m?.itens[0]).toMatchObject({ empresa: 'Empresa 999', titulo: 'Solicitação 1' });
-    expect(m?.corpo).toMatch(/^Bom dia, 777!/u);
+    expect(m?.corpo).toMatch(/^\*Olá, 777!\*/u);
     // Avaliação sem item correspondente na entrada.
     const orfa = compor({ ...entrada, solicitacoes: [] });
     expect(orfa[0]?.itens[0]).toMatchObject({ empresa: 'Sem empresa vinculada', titulo: 'Solicitação 1', prazo: null });
@@ -164,9 +172,9 @@ describe('compositor por pessoa (AC 7)', () => {
   it('nomes de outros colaboradores desconhecidos usam reserva', () => {
     const { resultado, entrada } = cenario([sol('2', '2026-10-01')]);
     const semResp = compor({ ...entrada, colaboradores: [], solicitacoes: [sol('2', '2026-10-01', { responsavel_id: null })] });
-    expect(semResp.map((m) => m.itens[0]?.acao)).toContain('atraso grave com o responsável; apoie e defina o plano de conclusão até 28/11/2026.');
+    expect(semResp.map((m) => m.itens[0]?.acao)).toContain('atraso grave com o responsável; apoie e defina o plano de conclusão até 30/11/2026.');
     const semCadastro = compor({ ...entrada, colaboradores: [] });
-    expect(semCadastro.map((m) => m.itens[0]?.acao)).toContain('atraso grave com colaborador 201; apoie e defina o plano de conclusão até 28/11/2026.');
+    expect(semCadastro.map((m) => m.itens[0]?.acao)).toContain('atraso grave com colaborador 201; apoie e defina o plano de conclusão até 30/11/2026.');
     expect(resultado.avaliacoes).toHaveLength(1);
   });
 
@@ -178,8 +186,22 @@ describe('compositor por pessoa (AC 7)', () => {
 
   it('maxItens é configurável e validado', () => {
     const { entrada } = cenario(sete());
-    expect(compor({ ...entrada, maxItens: 2 }).find((m) => m.destinatario === '201')?.corpo).toContain('E mais 5 itens.');
+    expect(compor({ ...entrada, maxItens: 2 }).find((m) => m.destinatario === '201')?.corpo).toContain('E mais 5 pendências.');
     expect(() => compor({ ...entrada, maxItens: 0 })).toThrow(RangeError);
+  });
+
+  it('agrupa pendências repetidas num bloco só e numera os blocos (Story 2.13)', () => {
+    const repetidas = ['2026-11-20', '2026-10-20', '2026-09-20'].map((p, i) => sol(String(i + 1), p, { titulo: '.Nota fiscal *folha*' }));
+    const { mensagens } = cenario([...repetidas, sol('9', '2026-11-26', { titulo: 'Balancete' })]);
+    const ana = mensagens.find((m) => m.destinatario === '201');
+    expect(ana?.corpo.match(/^\*\d\. /gmu)).toHaveLength(3);
+    expect(ana?.numeracao.flat()).toEqual(ana?.decisao_ids);
+    expect(ana?.corpo).toContain('Nota fiscal folha');
+    const muitas = cenario(Array.from({ length: 6 }, (_, i) => sol(String(i + 1), `2026-11-2${i}`, { titulo: 'Folha' })));
+    const m = muitas.mensagens.find((x) => x.destinatario === '201');
+    expect(m?.corpo).toContain('• *6 pendências*, com 3 a 8 dias de atraso\n• Prazo mais antigo: 20/11/2026');
+    expect(m?.numeracao).toHaveLength(1);
+    expect(m?.corpo).not.toContain('E mais');
   });
 
   it('é determinístico', () => {

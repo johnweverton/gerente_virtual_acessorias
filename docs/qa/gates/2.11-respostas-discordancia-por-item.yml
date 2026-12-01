@@ -1,0 +1,72 @@
+schema: 1
+story: "2.11"
+story_title: "Respostas só do time, discordância por item e decisão do gestor"
+gate: CONCERNS
+status_reason: >-
+  QA-01, 02, 03, 05, 06, 09, 10 e 13 corrigidos e reverificados de forma independente; F-01 a F-03, falsos negativos e N-03 corrigidos depois, com testes. ACs 1 a 10 atendidos.
+  lint, typecheck, build e 779 testes verdes.
+reviewer: "Quinn (Test Architect) — agente independente (2 rodadas) e correções pela sessão que implementou"
+reviewed_revision: "28a3235 + correções ainda sem commit"
+updated: "2026-12-01"
+resolved_issues:
+  - id: QA-01/02/09
+    severity: high
+    finding: >-
+      Negação, exceção e várias orações suspendiam o item errado.
+    resolution: "Interpretação conservadora: ambiguidade vai ao gestor."
+  - id: QA-03
+    severity: high
+    finding: >-
+      Mensagem aprovada com item suspenso ficava presa.
+    resolution: "Descartar aprovada; enviar bloqueia mensagem de outro dia."
+  - id: QA-05/06/13
+    severity: medium
+    finding: >-
+      Janela, cursor e texto de conversa sem vínculo.
+    resolution: "Piso no dia útil anterior, folga no cursor, texto não gravado."
+  - id: QA-10
+    severity: medium
+    finding: >-
+      Falha de envio sem confirmação permitia duplicar.
+    resolution: "Fica pendente até o gestor liberar."
+  - id: F-01/02/03
+    severity: medium
+    finding: >-
+      Futuro, "incorreto" sem item e "as 2" suspendiam sem querer.
+    resolution: "Andamento e quantidade vão ao gestor; termos fracos exigem item."
+  - id: N-03
+    severity: medium
+    finding: >-
+      Mensagem sem gerada_em saía em qualquer dia.
+    resolution: "Usa o dia do run_id."
+top_issues:
+  - id: RESP-008
+    severity: low
+    finding: >-
+      A prioridade da mensagem citada não foi verificada na API real.
+    suggested_action: "Testar respondendo com citação."
+  - id: RESP-009
+    severity: low
+    finding: >-
+      Interpretação por regras tem limite: frases novas podem escapar; as ambíguas conhecidas vão ao gestor, mas "já resolvi as 2" não é revisada.
+    suggested_action: "Acompanhar as respostas reais e ampliar os casos."
+  - id: ENV-001
+    severity: low
+    finding: >-
+      Nada impede enviar de novo, no mesmo dia, um item já cobrado a quem recebeu (a contagem de K não dobra).
+    suggested_action: "Decidir se a regra de uma cobrança por dia vale também para o envio."
+  - id: RESP-006
+    severity: low
+    finding: >-
+      "item 1 a 30 dias ..." e "não discordo" (herdado da 2.5) tratados de forma conservadora.
+    suggested_action: "Revisar com dados reais."
+  - id: DEC-002
+    severity: low
+    finding: >-
+      Dispensa vencida continua listada como "aceita".
+    suggested_action: "Marcar como vencida ou omitir."
+  - id: PROC-001
+    severity: low
+    finding: >-
+      As correções da 2ª rodada (N-01 a N-05, F-01 a F-03) foram verificadas por testes e reprodução das frases do agente, sem uma 3ª rodada independente.
+    suggested_action: "Nova revisão antes do uso com a equipe."

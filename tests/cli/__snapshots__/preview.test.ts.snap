@@ -54,7 +54,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "publico": "interno",
       "regra_versao_id": "regras.v1",
-      "justificativa": "depende_colega: comentário cita colega 204 (evidências: 4); solicitacao 9103, prazo 2026-11-18 (10 dia(s) de atraso); aplicáveis por precedência: depende_colega > parada; destinatário(s): 204; regras regras.v1 (provisórias)"
+      "justificativa": "depende_colega: comentário cita colega 204 (evidências: 9103-1); solicitacao 9103, prazo 2026-11-18 (10 dia(s) de atraso); aplicáveis por precedência: depende_colega > parada; destinatário(s): 204; regras regras.v1 (provisórias)"
     },
     {
       "id": "run-20261128T110000Z-teste:solicitacao:9104",
@@ -68,7 +68,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "publico": "cliente",
       "regra_versao_id": "regras.v1",
-      "justificativa": "depende_cliente: aguardando cliente (evidências: 5); solicitacao 9104, prazo 2026-11-24 (4 dia(s) de atraso); aplicáveis por precedência: depende_cliente > parada; destinatário(s): 504; regras regras.v1 (provisórias)"
+      "justificativa": "depende_cliente: aguardando cliente (evidências: 9104-1); solicitacao 9104, prazo 2026-11-24 (4 dia(s) de atraso); aplicáveis por precedência: depende_cliente > parada; destinatário(s): 504; regras regras.v1 (provisórias)"
     },
     {
       "id": "run-20261128T110000Z-teste:solicitacao:9105",
@@ -80,7 +80,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       "destinatarios": [],
       "publico": null,
       "regra_versao_id": "regras.v1",
-      "justificativa": "orgao_publico_protocolo: protocolo em órgão público 2026.11.000123 (evidências: 6); solicitacao 9105, prazo 2026-11-10 (18 dia(s) de atraso); aplicáveis por precedência: orgao_publico_protocolo > parada; sem destinatário; regras regras.v1 (provisórias)"
+      "justificativa": "orgao_publico_protocolo: protocolo em órgão público 2026.11.000123 (evidências: 9105-1); solicitacao 9105, prazo 2026-11-10 (18 dia(s) de atraso); aplicáveis por precedência: orgao_publico_protocolo > parada; sem destinatário; regras regras.v1 (provisórias)"
     },
     {
       "id": "run-20261128T110000Z-teste:solicitacao:9106",
@@ -199,7 +199,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "04edd31b0a337f8a3b1c89efaf53ac406c7987d9bcbf6aef23b41e385692410b",
-      "corpo": "Bom dia, Ana! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.\\n\\n2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)\\n   14 dias de atraso (prazo 14/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro\\n   8 dias de atraso (prazo 20/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED])\\n   7 dias de atraso (prazo 21/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nE mais 1 item.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "*Olá, Ana!*\\nVocê tem *5 pendências* para tratar. Estas são as prioritárias:\\n\\n*1. Ateliê Linha Fina ME*\\nRegularização cadastral do CNPJ\\n• 49 dias de atraso (prazo 10/10/2026)\\n• *Ação:* Atraso grave; trate como prioridade e informe o plano de conclusão até 30/11/2026.\\n\\n*2. Clínica Sorriso Feliz Ltda*\\nAbertura de empresa\\n• Passo: Registro na Junta Comercial\\n• 14 dias de atraso (prazo 14/11/2026)\\n• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n*3. Padaria Pão Dourado Ltda*\\nEnvio do extrato bancário de outubro\\n• 8 dias de atraso (prazo 20/11/2026)\\n• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n*4. Mercadinho Bom Preço Eireli*\\nGuia do Simples Nacional (senha do portal: [REDACTED])\\n• 7 dias de atraso (prazo 21/11/2026)\\n• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n_E mais 1 pendência._\\n\\n*Como contestar*\\nResponda com o número do item e o motivo. Ex.: _item 2 não procede_\\nAs pendências desse item ficam suspensas até o gestor avaliar."
     },
     {
       "id": "msg-dac575a67358b00e",
@@ -215,7 +215,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "dac575a67358b00e12a4a733f77bbe0e9d222b44699e51358b663307ca808848",
-      "corpo": "Bom dia, Bruno! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Alteração contratual (passo: Assinatura dos sócios)\\n   1 dia de atraso (prazo 27/11/2026)\\n   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "*Olá, Bruno!*\\nVocê tem *1 pendência* para tratar.\\n\\n*1. Ateliê Linha Fina ME*\\nAlteração contratual\\n• Passo: Assinatura dos sócios\\n• 1 dia de atraso (prazo 27/11/2026)\\n• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.\\n\\n*Como contestar*\\nResponda com o número do item e o motivo. Ex.: _item 2 não procede_\\nAs pendências desse item ficam suspensas até o gestor avaliar."
     },
     {
       "id": "msg-e77576476cf49593",
@@ -231,7 +231,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "e77576476cf495939c6f6b60165975c565fe19cd08f9bfb6663c6984626770ef",
-      "corpo": "Bom dia, Diego! Estes itens precisam da sua atenção hoje:\\n\\n1. Clínica Sorriso Feliz Ltda — Conciliação contábil de outubro\\n   10 dias de atraso (prazo 18/11/2026)\\n   Ação: este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "*Olá, Diego!*\\nVocê tem *1 pendência* para tratar.\\n\\n*1. Clínica Sorriso Feliz Ltda*\\nConciliação contábil de outubro\\n• 10 dias de atraso (prazo 18/11/2026)\\n• *Ação:* Este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.\\n\\n*Como contestar*\\nResponda com o número do item e o motivo. Ex.: _item 2 não procede_\\nAs pendências desse item ficam suspensas até o gestor avaliar."
     },
     {
       "id": "msg-8fd4c008a4f9e1df",
@@ -247,7 +247,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "8fd4c008a4f9e1df95229e11d5b0a89feb0555f223a70bd2fe325b034a7403f2",
-      "corpo": "Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:\\n\\n1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ\\n   49 dias de atraso (prazo 10/10/2026)\\n   Ação: atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "*Olá, Fernanda!*\\nVocê tem *1 pendência* para tratar.\\n\\n*1. Ateliê Linha Fina ME*\\nRegularização cadastral do CNPJ\\n• 49 dias de atraso (prazo 10/10/2026)\\n• *Ação:* Atraso grave com Ana Souza; apoie e defina o plano de conclusão até 30/11/2026.\\n\\n*Como contestar*\\nResponda com o número do item e o motivo. Ex.: _item 2 não procede_\\nAs pendências desse item ficam suspensas até o gestor avaliar."
     },
     {
       "id": "msg-51079d2db92c1501",
@@ -263,7 +263,7 @@ exports[`preview em JSON (AC 3) > estrutura estável (snapshot) 1`] = `
       ],
       "regra_versao_id": "regras.v1",
       "chave_idempotencia": "51079d2db92c1501f7e98e79450a045b35c6323c9ff9833aee10390b6afe05fc",
-      "corpo": "Bom dia, Helena! Estes itens precisam da sua atenção hoje:\\n\\n1. Construtora Alicerce Forte Ltda — DCTFWeb de outubro\\n   13 dias de atraso (prazo 15/11/2026)\\n   Ação: 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.\\n\\nSe algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar."
+      "corpo": "*Olá, Helena!*\\nVocê tem *1 pendência* para tratar.\\n\\n*1. Construtora Alicerce Forte Ltda*\\nDCTFWeb de outubro\\n• 13 dias de atraso (prazo 15/11/2026)\\n• *Ação:* 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.\\n\\n*Como contestar*\\nResponda com o número do item e o motivo. Ex.: _item 2 não procede_\\nAs pendências desse item ficam suspensas até o gestor avaliar."
     }
   ],
   "nao_cobrados": [
@@ -341,63 +341,88 @@ MODO SOMBRA: nada foi enviado
 == Mensagens (5) ==
 
 --- Para: Ana Souza (201) · 5 itens · msg-04edd31b0a337f8a · rascunho ---
-Bom dia, Ana! Estes itens precisam da sua atenção hoje:
+*Olá, Ana!*
+Você tem *5 pendências* para tratar. Estas são as prioritárias:
 
-1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ
-   49 dias de atraso (prazo 10/10/2026)
-   Ação: atraso grave; trate como prioridade e informe o plano de conclusão até 28/11/2026.
+*1. Ateliê Linha Fina ME*
+Regularização cadastral do CNPJ
+• 49 dias de atraso (prazo 10/10/2026)
+• *Ação:* Atraso grave; trate como prioridade e informe o plano de conclusão até 30/11/2026.
 
-2. Clínica Sorriso Feliz Ltda — Abertura de empresa (passo: Registro na Junta Comercial)
-   14 dias de atraso (prazo 14/11/2026)
-   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+*2. Clínica Sorriso Feliz Ltda*
+Abertura de empresa
+• Passo: Registro na Junta Comercial
+• 14 dias de atraso (prazo 14/11/2026)
+• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-3. Padaria Pão Dourado Ltda — Envio do extrato bancário de outubro
-   8 dias de atraso (prazo 20/11/2026)
-   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+*3. Padaria Pão Dourado Ltda*
+Envio do extrato bancário de outubro
+• 8 dias de atraso (prazo 20/11/2026)
+• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-4. Mercadinho Bom Preço Eireli — Guia do Simples Nacional (senha do portal: [REDACTED])
-   7 dias de atraso (prazo 21/11/2026)
-   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+*4. Mercadinho Bom Preço Eireli*
+Guia do Simples Nacional (senha do portal: [REDACTED])
+• 7 dias de atraso (prazo 21/11/2026)
+• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-E mais 1 item.
+_E mais 1 pendência._
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+*Como contestar*
+Responda com o número do item e o motivo. Ex.: _item 2 não procede_
+As pendências desse item ficam suspensas até o gestor avaliar.
 
 --- Para: Bruno Lima (202) · 1 item · msg-dac575a67358b00e · rascunho ---
-Bom dia, Bruno! Estes itens precisam da sua atenção hoje:
+*Olá, Bruno!*
+Você tem *1 pendência* para tratar.
 
-1. Ateliê Linha Fina ME — Alteração contratual (passo: Assinatura dos sócios)
-   1 dia de atraso (prazo 27/11/2026)
-   Ação: registre o motivo do atraso e o próximo passo até 28/11/2026.
+*1. Ateliê Linha Fina ME*
+Alteração contratual
+• Passo: Assinatura dos sócios
+• 1 dia de atraso (prazo 27/11/2026)
+• *Ação:* Registre o motivo do atraso e o próximo passo até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+*Como contestar*
+Responda com o número do item e o motivo. Ex.: _item 2 não procede_
+As pendências desse item ficam suspensas até o gestor avaliar.
 
 --- Para: Diego Rocha (204) · 1 item · msg-e77576476cf49593 · rascunho ---
-Bom dia, Diego! Estes itens precisam da sua atenção hoje:
+*Olá, Diego!*
+Você tem *1 pendência* para tratar.
 
-1. Clínica Sorriso Feliz Ltda — Conciliação contábil de outubro
-   10 dias de atraso (prazo 18/11/2026)
-   Ação: este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.
+*1. Clínica Sorriso Feliz Ltda*
+Conciliação contábil de outubro
+• 10 dias de atraso (prazo 18/11/2026)
+• *Ação:* Este item depende de você; alinhe a entrega com Bruno Lima até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+*Como contestar*
+Responda com o número do item e o motivo. Ex.: _item 2 não procede_
+As pendências desse item ficam suspensas até o gestor avaliar.
 
 --- Para: Fernanda Alves (210) · 1 item · msg-8fd4c008a4f9e1df · rascunho ---
-Bom dia, Fernanda! Estes itens precisam da sua atenção hoje:
+*Olá, Fernanda!*
+Você tem *1 pendência* para tratar.
 
-1. Ateliê Linha Fina ME — Regularização cadastral do CNPJ
-   49 dias de atraso (prazo 10/10/2026)
-   Ação: atraso grave com Ana Souza; apoie e defina o plano de conclusão até 28/11/2026.
+*1. Ateliê Linha Fina ME*
+Regularização cadastral do CNPJ
+• 49 dias de atraso (prazo 10/10/2026)
+• *Ação:* Atraso grave com Ana Souza; apoie e defina o plano de conclusão até 30/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+*Como contestar*
+Responda com o número do item e o motivo. Ex.: _item 2 não procede_
+As pendências desse item ficam suspensas até o gestor avaliar.
 
 --- Para: Helena Castro (212) · 1 item · msg-51079d2db92c1501 · rascunho ---
-Bom dia, Helena! Estes itens precisam da sua atenção hoje:
+*Olá, Helena!*
+Você tem *1 pendência* para tratar.
 
-1. Construtora Alicerce Forte Ltda — DCTFWeb de outubro
-   13 dias de atraso (prazo 15/11/2026)
-   Ação: 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.
+*1. Construtora Alicerce Forte Ltda*
+DCTFWeb de outubro
+• 13 dias de atraso (prazo 15/11/2026)
+• *Ação:* 3 cobranças sem retorno de Diego Rocha; converse e registre o próximo passo até 28/11/2026.
 
-Se algum item não procede, responda esta mensagem contando o motivo: ele fica suspenso até o gestor avaliar.
+*Como contestar*
+Responda com o número do item e o motivo. Ex.: _item 2 não procede_
+As pendências desse item ficam suspensas até o gestor avaliar.
 
 == Não cobrados: acompanhamento, órgão público e em validação (3) ==
 - [acompanhada] Oficina Roda Boa ME — Apuração do ICMS de outubro (solicitação 9102)

@@ -10,10 +10,18 @@ import { ZappyChannel, type ZappyFetch } from '#src/messaging/zappy-channel.js';
 import type { Mask } from '#src/privacy/index.js';
 import {
   FilaError,
+  abrirDiscordancias,
   aprovar,
+  avisarLideres,
   cobrar,
   conferir,
+  criarDevolutivas,
+  decidirDiscordancias,
   descartar,
+  listarDiscordancias,
+  listarRespostasSemEfeito,
+  renderAvisos,
+  renderDiscordancias,
   editar,
   enviarAprovadas,
   listarFila,
@@ -22,11 +30,12 @@ import {
   renderFila,
   type PreClassificar,
 } from '#src/rodada/index.js';
-import type { Regras } from '#src/rules/index.js';
+import { lerFixtures } from './fixtures.js';
+import { exigirHoje, type Regras } from '#src/rules/index.js';
 import { CadastroTimeError, FileStore, comTrava, lerCadastroTime, type ChaveValorRepository } from '#src/store/index.js';
 import { ArgumentoError } from './erros.js';
 
-export const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir']);
+export const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir', 'discordancia']);
 
 export interface ContextoRodada {
   cwd: string;
@@ -44,6 +53,15 @@ export interface ContextoRodada {
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/u;
 
+function dataExiste(valor: string): boolean {
+  try {
+    exigirHoje(valor);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function opcoes(argv: readonly string[]) {
   try {
     return parseArgs({
@@ -59,6 +77,9 @@ function opcoes(argv: readonly string[]) {
         modo: { type: 'string' },
         usuario: { type: 'string' },
         todas: { type: 'boolean' },
+        mensagem: { type: 'string' },
+        motivo: { type: 'string' },
+        ate: { type: 'string' },
         texto: { type: 'string' },
         confirmar: { type: 'boolean' },
         liberar: { type: 'string', multiple: true },
@@ -188,6 +209,85 @@ export async function executarRodada(comando: string, argv: readonly string[], c
           return { texto: `Editada: ${m.id}\n\n${m.corpo}\n`, codigo: 0 };
         }
         throw new ArgumentoError('Use "fila listar|ver <id>|aprovar <id...>|aprovar --todas|editar <id> --texto <arquivo>|descartar <id>".');
+      });
+    }
+
+    if (comando === 'discordancia') {
+      permitir(comando, v, ['dados', 'fotos', 'mensagem', 'motivo', 'ate', 'usuario']);
+      const [acao, ...itens] = positionals;
+      const dados = await pastaExistente(ctx.cwd, v.dados, 'dados');
+      if (acao === 'listar') {
+        if (itens.length > 0 || [v.mensagem, v.motivo, v.ate, v.fotos].some((o) => o !== undefined)) {
+          throw new ArgumentoError('"discordancia listar" só recebe --dados.');
+        }
+        const store = await FileStore.abrir(dados, ctx.mask);
+        return { texto: renderDiscordancias(await listarDiscordancias(store), await listarRespostasSemEfeito(store)), codigo: 0 };
+      }
+      const contexto = async (fotos: string, store: FileStore) => ({
+        store,
+        cadastro: await cadastroObrigatorio(dados),
+        fotos: await lerFixtures(await pastaExistente(ctx.cwd, fotos, 'fotos'), ctx.mask),
+        hoje: ctx.hoje,
+        runId: ctx.runId,
+        agora: ctx.agora,
+        usuario,
+        mask: ctx.mask,
+      });
+      if (acao === 'avisar') {
+        if (itens.length > 0 || [v.mensagem, v.motivo, v.ate].some((o) => o !== undefined)) {
+          throw new ArgumentoError('"discordancia avisar" só recebe --fotos e --dados.');
+        }
+        const fotos = v.fotos;
+        if (fotos === undefined) throw new ArgumentoError('--fotos é obrigatório em "discordancia avisar".');
+        return await comTrava(dados, async () => {
+          const store = await FileStore.abrir(dados, ctx.mask);
+          const r = await avisarLideres(await contexto(fotos, store), await listarDiscordancias(store));
+          return { texto: renderAvisos(r), codigo: 0 };
+        });
+      }
+      if (acao === 'abrir') {
+        const { mensagem, motivo: texto } = v;
+        if (itens.length === 0 || mensagem === undefined || texto === undefined || v.ate !== undefined || v.fotos !== undefined) {
+          throw new ArgumentoError('Use "discordancia abrir <tipo:id...> --mensagem <id> --motivo <texto> --dados <pasta>".');
+        }
+        return await comTrava(dados, async () => {
+          const abertos = await abrirDiscordancias({ store: await FileStore.abrir(dados, ctx.mask), mensagemId: mensagem, itens, motivo: texto, usuario, agora: ctx.agora });
+          return { texto: `Itens suspensos até a decisão: ${abertos.length}\n${abertos.map((i) => `  ${i}`).join('\n')}\n`, codigo: 0 };
+        });
+      }
+      if (acao !== 'aceitar' && acao !== 'recusar') {
+        throw new ArgumentoError('Use "discordancia listar|avisar|abrir|aceitar|recusar".');
+      }
+      if (itens.length === 0 && v.mensagem === undefined) throw new ArgumentoError('Informe os itens (tipo:id) ou --mensagem <id>.');
+      if (v.motivo === undefined || v.motivo.trim() === '') throw new ArgumentoError('--motivo é obrigatório.');
+      if (v.ate !== undefined) {
+        if (acao !== 'aceitar') throw new ArgumentoError('--ate só vale para "discordancia aceitar".');
+        if (!dataExiste(v.ate) || v.ate < ctx.hoje) throw new ArgumentoError('--ate deve ser uma data YYYY-MM-DD válida, a partir de hoje.');
+      }
+      const motivo = v.motivo;
+      return await comTrava(dados, async () => {
+        const store = await FileStore.abrir(dados, ctx.mask);
+        // A foto é lida antes de decidir: se ela falhar, nada muda.
+        const aviso = v.fotos === undefined ? undefined : await contexto(v.fotos, store);
+        const antes = await listarDiscordancias(store);
+        const decididos = await decidirDiscordancias({
+          store,
+          veredito: acao,
+          itens,
+          ...(v.mensagem === undefined ? {} : { mensagemId: v.mensagem }),
+          motivo,
+          ate: v.ate ?? null,
+          usuario,
+          agora: ctx.agora,
+        });
+        const efeito = acao === 'aceitar' ? `aceitas (sem cobrança ${v.ate === undefined ? 'até ser reaberta' : `até ${v.ate}`})` : 'recusadas (voltam à cobrança)';
+        const devolutiva =
+          aviso === undefined
+            ? 'Sem --fotos: nenhuma devolutiva foi gerada.\n'
+            : renderAvisos(
+                await criarDevolutivas(aviso, antes.filter((d) => decididos.includes(d.item)), { veredito: acao, motivo, ate: v.ate ?? null }),
+              );
+        return { texto: `Discordâncias ${efeito}: ${decididos.length}\n${decididos.map((i) => `  ${i}`).join('\n')}\n${devolutiva}`, codigo: 0 };
       });
     }
 

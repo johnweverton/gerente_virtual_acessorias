@@ -100,7 +100,10 @@ export interface Solicitacao {
   acessorias_id: string;
   empresa_id: string | null;
   titulo: string;
+  /** Responsável principal (o primeiro de `responsaveis_ids`). */
   responsavel_id: string | null;
+  /** Todos os responsáveis a cobrar (Story 2.10); ausente = só `responsavel_id`. */
+  responsaveis_ids?: string[];
   /** `YYYY-MM-DD` ou `null` (sem prazo). */
   prazo: DataISO | null;
   status: string;
@@ -165,6 +168,12 @@ export interface Mensagem {
   externa_id: string | null;
   /** Decisões que originaram a mensagem (Decisão do PO 6). */
   decisao_ids: string[];
+  /** Decisões de cada item numerado no corpo (Story 2.13). Ausente: um item por decisão. */
+  numeracao?: string[][];
+  /** Dia (`YYYY-MM-DD`) para o qual a mensagem foi gerada; só sai nesse dia. */
+  gerada_em?: string;
+  /** Itens (`tipo:id`) de um aviso de discordância à liderança. */
+  contestados?: string[];
   /** Versão de regra vigente na geração (Decisão do PO 6). */
   regra_versao_id: string;
   /** Chave para evitar envio duplicado (Decisão do PO 6). */

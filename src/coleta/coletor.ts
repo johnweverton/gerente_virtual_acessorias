@@ -12,8 +12,21 @@
  */
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { AcessoriasHttpError, mapEmpresa, somarDias, type DeliveriesOptions, type ListOptions, type RawRecord } from '#src/acessorias/index.js';
+import {
+  AcessoriasHttpError,
+  anexarDetalhe,
+  filtroPorData,
+  idBruto,
+  mapEmpresa,
+  resumoBruto,
+  somarDias,
+  type DeliveriesOptions,
+  type ListOptions,
+  type RawRecord,
+  type RecursoComDetalhe,
+} from '#src/acessorias/index.js';
 import { mask as maskPadrao, mensagemDeErroMascarada, type Mask } from '#src/privacy/index.js';
+import { diasEntre, isEncerrado } from '#src/rules/index.js';
 
 /** Subconjunto do `AcessoriasClient` usado pelo coletor (injetável nos testes). */
 export interface FonteAcessorias {
@@ -23,6 +36,8 @@ export interface FonteAcessorias {
   requests(options?: ListOptions): Promise<RawRecord[]>;
   processes(options?: ListOptions): Promise<RawRecord[]>;
   deliveries(options: DeliveriesOptions): Promise<RawRecord[]>;
+  requestDetail(id: string): Promise<RawRecord>;
+  processDetail(id: string): Promise<RawRecord>;
 }
 
 export const RECURSOS = ['users', 'departments', 'companies', 'requests', 'processes', 'deliveries'] as const;
@@ -38,12 +53,18 @@ export interface OpcoesColeta {
   agora: () => Date;
   /** Força coleta completa, ignorando o cursor. */
   completo?: boolean;
+  /** Status que encerram um item (das regras): solicitação encerrada não tem o detalhe buscado. */
+  encerrados: { solicitacao: readonly string[] };
+  /** Não busca o detalhe dos processos (coleta mais rápida, sem o passo atual). */
+  semPassos?: boolean;
   mask?: Mask;
 }
 
 export interface ResultadoRecurso {
   modo: 'completo' | 'incremental';
   registros: number;
+  /** Quantos itens tiveram o detalhe buscado. */
+  detalhes?: number;
   /** Só quando falhou. Já mascarado. */
   erro?: string;
 }
@@ -158,6 +179,67 @@ function ehFalhaDeAutenticacao(erro: unknown): boolean {
   return erro instanceof AcessoriasHttpError && (erro.status === 401 || erro.status === 403);
 }
 
+/** Início da busca por janelas e folga à frente (itens agendados). */
+const PRIMEIRA_DATA = '2000-01-01';
+const DIAS_A_FRENTE = 3660;
+/** Proteção contra consultas sem fim. */
+export const MAX_JANELAS = 300;
+
+/**
+ * A listagem geral da Acessórias entrega alguns registros repetidos no lugar de outros, sempre
+ * os mesmos: reler não recupera nada (verificado em 2026-11-30). Quando há repetidos, completa a
+ * lista consultando janelas de data, divididas ao meio enquanto repetirem, até os IDs únicos
+ * igualarem as linhas da listagem geral.
+ */
+export async function listarSemRepetir(
+  recurso: RecursoComDetalhe,
+  listar: (options?: ListOptions) => Promise<RawRecord[]>,
+  data: string,
+  avisos: string[],
+): Promise<RawRecord[]> {
+  const porId = new Map<string, RawRecord>();
+  const semId: RawRecord[] = [];
+  /** Une os registros por ID e diz se a leitura trouxe repetidos. */
+  const unir = (lidos: readonly RawRecord[]): boolean => {
+    const vistos = new Set<string>();
+    let repetiu = false;
+    for (const r of lidos) {
+      const id = idBruto(recurso, r);
+      if (id === null) continue;
+      repetiu ||= vistos.has(id);
+      vistos.add(id);
+      porId.set(id, r);
+    }
+    return repetiu;
+  };
+
+  const geral = await listar();
+  semId.push(...geral.filter((r) => idBruto(recurso, r) === null));
+  if (!unir(geral)) return [...porId.values(), ...semId];
+
+  const esperados = geral.length - semId.length;
+  const naGeral = porId.size;
+  const janelas: [string, string][] = [[PRIMEIRA_DATA, somarDias(data, DIAS_A_FRENTE)]];
+  for (let n = 0; n < MAX_JANELAS && porId.size < esperados; n++) {
+    // A pilha devolve primeiro a metade mais recente, onde se concentram os itens.
+    const janela = janelas.pop();
+    if (janela === undefined) break;
+    const [de, ate] = janela;
+    if (unir(await listar({ query: filtroPorData(recurso, de, ate) })) && de < ate) {
+      const meio = somarDias(de, Math.floor(diasEntre(de, ate) / 2));
+      janelas.push([de, meio], [somarDias(meio, 1), ate]);
+    }
+  }
+
+  const faltam = esperados - porId.size;
+  avisos.push(
+    faltam > 0
+      ? `${recurso}: a listagem repete registros; ${faltam} de ${esperados} item(ns) não foram recuperados e ficaram fora desta coleta.`
+      : `${recurso}: a listagem repete registros; ${porId.size - naGeral} item(ns) omitidos foram recuperados por consultas por data.`,
+  );
+  return [...porId.values(), ...semId];
+}
+
 export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
   const mask = opcoes.mask ?? maskPadrao;
   if (!DATA.test(opcoes.data)) throw new RangeError(`Data inválida: ${opcoes.data} (use YYYY-MM-DD).`);
@@ -183,6 +265,7 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
     if (abortar) break;
     const incremental = recurso === 'companies' && anterior !== null && cursor.recursos.companies !== undefined;
     const modo: ResultadoRecurso['modo'] = incremental ? 'incremental' : 'completo';
+    let detalhes = 0;
     try {
       let registros: unknown[];
       switch (recurso) {
@@ -194,9 +277,11 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
           break;
         case 'companies': {
           const desde = cursor.recursos.companies;
-          const novas = await opcoes.fonte.companies(
-            incremental && desde !== undefined ? { query: { DtLastDH: desde } } : {},
-          );
+          // Sem estes parâmetros a API omite contatos, departamentos e regime.
+          const extras = { contacts: '', departments: '', registrationData: '' };
+          const novas = await opcoes.fonte.companies({
+            query: incremental && desde !== undefined ? { ...extras, DtLastDH: desde } : extras,
+          });
           if (incremental) {
             const json = await lerJsonOpcional(join(anterior, 'companies.json'));
             registros = mesclarEmpresas(Array.isArray(json) ? json : [], novas);
@@ -205,21 +290,62 @@ export async function coletar(opcoes: OpcoesColeta): Promise<ResultadoColeta> {
           }
           break;
         }
-        case 'requests':
-          registros = await opcoes.fonte.requests();
+        case 'requests': {
+          const lista = await listarSemRepetir('requests', (o) => opcoes.fonte.requests(o), opcoes.data, avisos);
+          // Os comentários só vêm no detalhe. Sem eles o motor cobraria errado: uma falha derruba o recurso.
+          const completos: RawRecord[] = [];
+          for (const r of lista) {
+            const id = idBruto('requests', r);
+            if (id === null || isEncerrado(resumoBruto('requests', r).status, opcoes.encerrados.solicitacao)) {
+              completos.push(r);
+              continue;
+            }
+            completos.push(anexarDetalhe('requests', r, await opcoes.fonte.requestDetail(id)));
+            detalhes++;
+          }
+          registros = completos;
           break;
-        case 'processes':
-          registros = await opcoes.fonte.processes();
+        }
+        case 'processes': {
+          const lista = await listarSemRepetir('processes', (o) => opcoes.fonte.processes(o), opcoes.data, avisos);
+          if (opcoes.semPassos === true) {
+            registros = lista;
+            break;
+          }
+          // O passo atual é complemento do título: a falha de um detalhe não derruba o recurso.
+          const completos: RawRecord[] = [];
+          let semPasso = 0;
+          for (const r of lista) {
+            const id = idBruto('processes', r);
+            const { status, prazo } = resumoBruto('processes', r);
+            const atrasado = isEncerrado(status, ['Em andamento']) && prazo !== null && prazo < opcoes.data;
+            if (id === null || !atrasado) {
+              completos.push(r);
+              continue;
+            }
+            try {
+              completos.push(anexarDetalhe('processes', r, await opcoes.fonte.processDetail(id)));
+              detalhes++;
+            } catch (erro) {
+              if (ehFalhaDeAutenticacao(erro)) throw erro;
+              completos.push(r);
+              semPasso++;
+            }
+          }
+          if (semPasso > 0) avisos.push(`processes: ${semPasso} processo(s) ficaram sem o passo atual (falha no detalhe).`);
+          registros = completos;
           break;
+        }
         case 'deliveries':
           registros = await opcoes.fonte.deliveries({
             dtLastDH: ontem,
-            query: { DtInitial: somarDias(opcoes.data, -31), DtFinal: somarDias(opcoes.data, 31) },
+            // `config` traz o ID e o responsável de cada entrega.
+            query: { DtInitial: somarDias(opcoes.data, -31), DtFinal: somarDias(opcoes.data, 31), config: '' },
           });
           break;
       }
       await gravarJsonAtomico(join(saida, `${recurso}.json`), mascararProfundo(registros, mask));
-      recursos[recurso] = { modo, registros: registros.length };
+      recursos[recurso] = { modo, registros: registros.length, ...(detalhes > 0 ? { detalhes } : {}) };
       cursor.recursos[recurso] = opcoes.data;
     } catch (erro) {
       recursos[recurso] = { modo, registros: 0, erro: mensagemDeErroMascarada(erro, mask) };
@@ -258,7 +384,9 @@ export function renderColeta(r: ResultadoColeta): string {
     ...RECURSOS.map((rec) => {
       const x = r.recursos[rec];
       if (x === undefined) return `  ${rec}: não coletado`;
-      return x.erro === undefined ? `  ${rec}: ${x.registros} registro(s) (${x.modo})` : `  ${rec}: FALHOU — ${x.erro}`;
+      if (x.erro !== undefined) return `  ${rec}: FALHOU — ${x.erro}`;
+      const detalhes = x.detalhes === undefined ? '' : `, ${x.detalhes} detalhe(s)`;
+      return `  ${rec}: ${x.registros} registro(s) (${x.modo}${detalhes})`;
     }),
   ];
   if (r.avisos.length > 0) linhas.push('', 'Avisos:', ...r.avisos.map((a) => `  - ${a}`));

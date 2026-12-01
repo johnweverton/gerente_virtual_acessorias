@@ -28,7 +28,8 @@ export type MotivoFalhaEnvio = 'retentavel' | 'definitiva' | 'janela_24h';
 /** Resultado de `send`: sucesso com ID externo ou falha (a mensagem continua reenviável). */
 export type SendResult =
   | { ok: true; externaId: string }
-  | { ok: false; erro: string; motivo?: MotivoFalhaEnvio };
+  /** `incerta`: a falha não garante que a mensagem deixou de ser entregue. */
+  | { ok: false; erro: string; motivo?: MotivoFalhaEnvio; incerta?: true };
 
 /** Mensagem recebida (resposta de colaborador ou cliente). */
 export interface InboundMessage {
@@ -40,12 +41,23 @@ export interface InboundMessage {
   respostaA: string | null;
 }
 
+/** Conversa a consultar por respostas: uma mensagem já enviada e o número de quem a recebeu. */
+export interface AlvoResposta {
+  externaId: string;
+  numero: string;
+}
+
+export interface OpcoesRecebidas {
+  /** Chamado quando a conversa de um alvo não é localizada; os demais seguem sendo lidos. */
+  aoFalhar?: (alvo: AlvoResposta) => void;
+}
+
 export interface MessageChannel {
   /** Nome do adaptador (diagnóstico e testes). */
   readonly nome: string;
   send(msg: OutboundMessage): Promise<SendResult>;
   /** Interpreta o payload de webhook; `null` quando não é mensagem reconhecida. */
   parseInbound(payload: unknown): InboundMessage | null;
-  /** Fallback por polling, quando o canal não tem webhook. */
-  fetchInbound?(since: Date): Promise<InboundMessage[]>;
+  /** Fallback por polling, quando o canal não tem webhook. Lê só as conversas dos `alvos`. */
+  fetchInbound?(since: Date, alvos: readonly AlvoResposta[], opcoes?: OpcoesRecebidas): Promise<InboundMessage[]>;
 }

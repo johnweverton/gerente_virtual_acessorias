@@ -10,6 +10,7 @@ import {
   EstadoMotor,
   isElegivel,
   isEncerrado,
+  itemSuspenso,
   parteData,
   validarEstado,
   validarRegras,
@@ -280,6 +281,30 @@ describe('avaliar (motor)', () => {
     expect(r.avaliacoes.find((a) => a.decisao.item_id === '6')?.decisao.situacao).toBe('acompanhada');
   });
 
+  it('cobra todos os responsáveis e escala aos líderes de cada um (Story 2.10)', () => {
+    const time: Colaborador[] = [
+      ...colaboradores,
+      { id: '104', acessorias_user_id: '104', nome: 'Davi Fictício', email: null, whatsapp: null, departamento_id: null, lider_id: '105', modo_envio: 'sombra' },
+    ];
+    const varios = { responsaveis_ids: ['101', '104', '102'] };
+    const r = avaliar(
+      entrada({
+        colaboradores: time,
+        solicitacoes: [sol('1', '2026-11-20', varios), sol('2', '2026-09-01', varios), sol('3', '2026-11-20', varios)],
+        processos: [],
+        interacoes: [],
+        estado: validarEstado({
+          itens: [{ itemTipo: 'solicitacao', itemId: '3', vezesCobrado: regras.parametros.K, ultimaCobrancaEm: '2026-11-25', discordanciaAberta: false }],
+        }),
+      }),
+    );
+    expect(r.avaliacoes.map((a) => [a.decisao.situacao, a.destinatarios])).toEqual([
+      ['parada', ['101', '104', '102']],
+      ['grave', ['101', '104', '102', '103', '105']],
+      ['sem_retorno', ['103', '105']],
+    ]);
+  });
+
   it('rejeita runId vazio e hoje inválido', () => {
     expect(() => avaliar(entrada({ runId: ' ' }))).toThrow('runId é obrigatório');
     expect(() => avaliar(entrada({ hoje: '2026-02-30' }))).toThrow('Data de referência inválida');
@@ -290,5 +315,17 @@ describe('avaliar (motor)', () => {
     const copia = JSON.stringify(e);
     avaliar(e);
     expect(JSON.stringify(e)).toBe(copia);
+  });
+});
+
+describe('dispensa aceita pelo gestor (Story 2.11)', () => {
+  it('item fica suspenso enquanto a dispensa vale', () => {
+    const base = { itemTipo: 'processo' as const, itemId: '1', vezesCobrado: 0, ultimaCobrancaEm: null, discordanciaAberta: false };
+    expect(itemSuspenso(base, '2026-12-01')).toBe(false);
+    expect(itemSuspenso({ ...base, dispensa: { ate: null } }, '2030-01-01')).toBe(true);
+    expect(itemSuspenso({ ...base, dispensa: { ate: '2026-12-01' } }, '2026-12-01')).toBe(true);
+    expect(itemSuspenso({ ...base, dispensa: { ate: '2026-12-01' } }, '2026-12-02')).toBe(false);
+    expect(validarEstado({ itens: [{ ...base, dispensa: { ate: null } }] }).de('processo', '1').dispensa).toEqual({ ate: null });
+    expect(() => validarEstado({ itens: [{ ...base, dispensa: { ate: 'x' } }] })).toThrow('dispensa.ate');
   });
 });
