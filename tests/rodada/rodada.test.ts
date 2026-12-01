@@ -206,7 +206,7 @@ describe('rodada assistida ponta a ponta (AC 7)', () => {
       expect(m.corpo).not.toMatch(/\b(mud|alter|prorrog|adi)\p{L}*\s+(?:\p{L}+\s+){0,3}(?:o\s+|a\s+)?prazo\b/iu);
       expect(m.corpo).not.toMatch(/\bnov[oa]\s+(prazo|data)\b/iu);
     }
-  });
+  }, 30_000); // ponta a ponta com disco: passa dos 5 s padrão em máquina sob carga
 });
 
 function msg(extra: Partial<Mensagem> = {}): Mensagem {

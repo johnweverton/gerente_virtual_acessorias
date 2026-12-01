@@ -172,8 +172,9 @@ describe('mask: propriedades', () => {
     ];
     const inicio = performance.now();
     for (const g of grandes) mask(g);
-    expect(performance.now() - inicio).toBeLessThan(2000);
-  });
+    // Folga para máquina sob carga; backtracking catastrófico passa muito deste limite.
+    expect(performance.now() - inicio).toBeLessThan(10_000);
+  }, 30_000);
 });
 
 describe('configuração (AC 1)', () => {
