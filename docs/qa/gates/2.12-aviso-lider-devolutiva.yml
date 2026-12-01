@@ -1,0 +1,32 @@
+schema: 1
+story: "2.12"
+story_title: "Aviso à liderança e devolutiva da discordância"
+gate: CONCERNS
+status_reason: >-
+  AVISO-001 e AVISO-002 corrigidos conforme decisão do gestor; AC 4 reescrito. ACs 1 a 4 atendidos.
+  lint, typecheck, build e 710 testes verdes.
+reviewer: "Quinn (Test Architect) — mesma sessão que implementou (revisão não independente)"
+reviewed_revision: "67ec56a com as correções ainda sem commit"
+updated: "2026-12-01"
+resolved_issues:
+  - id: AVISO-001
+    severity: high
+    finding: >-
+      Número citado em resposta ao aviso suspendia item da cobrança.
+    resolution: "Aviso e devolutiva sem numeração; resposta a eles não suspende."
+  - id: AVISO-002
+    severity: medium
+    finding: >-
+      Resposta da liderança não aparecia para o gestor.
+    resolution: "Exibida em \"discordancia listar\"."
+top_issues:
+  - id: AVISO-003
+    severity: low
+    finding: >-
+      Depois de um aviso ou devolutiva, uma contestação sem citar a cobrança não suspende; só aparece em "discordancia listar" (10 mais recentes).
+    suggested_action: "Orientar o time a responder citando a cobrança."
+  - id: PROC-001
+    severity: low
+    finding: >-
+      Revisão não independente.
+    suggested_action: "Revisão de outra pessoa ou sessão antes do merge."

@@ -1,0 +1,16 @@
+schema: 1
+story: "2.10"
+story_title: "Cobrar todos os responsáveis de uma solicitação"
+gate: PASS
+status_reason: >-
+  ACs 1 a 6 atendidos, com testes de motor, mapper, compositor e estado. Resolve a parte de responsáveis do DADOS-002 da 2.7.
+  lint, typecheck, build e 688 testes verdes na revisão inicial.
+reviewer: "Quinn (Test Architect) — mesma sessão que implementou (revisão não independente)"
+reviewed_revision: "a0674f9 (verificado sobre 67ec56a)"
+updated: "2026-12-01"
+top_issues:
+  - id: PROC-001
+    severity: low
+    finding: >-
+      Revisão não independente.
+    suggested_action: "Revisão de outra pessoa ou sessão antes do merge."
