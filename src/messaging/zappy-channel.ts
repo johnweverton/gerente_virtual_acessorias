@@ -289,14 +289,14 @@ export class ZappyChannel implements MessageChannel {
       });
     } catch (erro) {
       const motivo = erro instanceof Error ? erro.message : String(erro);
-      return { ok: false, motivo: 'retentavel', erro: this.#semSegredo(`Zappy: falha de rede ao enviar (${motivo}).`) };
+      return { ok: false, motivo: 'retentavel', incerta: true, erro: this.#semSegredo(`Zappy: falha de rede ao enviar (${motivo}).`) };
     }
     const bruto = await resposta.text().catch(() => '');
     const json = jsonOuNull(bruto);
     if (resposta.ok) {
       const id = extrairIdEnvio(json);
       if (id === null) {
-        return { ok: false, motivo: 'definitiva', erro: 'Zappy: resposta de envio sem ID da mensagem.' };
+        return { ok: false, motivo: 'definitiva', incerta: true, erro: 'Zappy: resposta de envio sem ID da mensagem.' };
       }
       return { ok: true, externaId: id };
     }
@@ -312,6 +312,7 @@ export class ZappyChannel implements MessageChannel {
     return {
       ok: false,
       motivo: retentavel ? 'retentavel' : 'definitiva',
+      ...(resposta.status >= 500 ? { incerta: true as const } : {}),
       erro: this.#semSegredo(`Zappy: HTTP ${resposta.status} ao enviar${detalhe === null ? '' : ` (${detalhe.slice(0, 200)})`}.`),
     };
   }

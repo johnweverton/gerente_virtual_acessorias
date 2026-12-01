@@ -20,6 +20,7 @@ import { HeuristicReplyInterpreter, type Intencao, type ReplyInterpreter } from 
 export const CHAVE_PROCESSADAS = 'respostas:processadas';
 export const CHAVE_CURSOR = 'respostas:cursor';
 const LIMITE_MEMORIA = 2000;
+const FOLGA_CURSOR_MS = 5 * 60_000;
 
 export interface FonteRespostas {
   fetchInbound(since: Date, alvos: readonly AlvoResposta[], opcoes?: OpcoesRecebidas): Promise<InboundMessage[]>;
@@ -47,6 +48,8 @@ export interface ResultadoRespostas {
   discordanciasAbertas: number;
   /** Discordâncias que citaram só números inexistentes na mensagem: nada foi suspenso. */
   discordanciasSemItem: number;
+  /** Respostas ambíguas: nada foi suspenso e o gestor decide. */
+  paraRevisao: number;
   /** Conversas não localizadas no canal; o cursor não avança para tentar de novo. */
   alvosComFalha: number;
 }
@@ -110,13 +113,16 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
   const processadas = new Set(((await o.store.kv.obter(CHAVE_PROCESSADAS)) as string[] | undefined) ?? []);
   const cursor = (await o.store.kv.obter(CHAVE_CURSOR)) as string | undefined;
   const anterior = diaUtilAnterior(o.hoje);
-  const desde = o.desde ?? (typeof cursor === 'string' && !Number.isNaN(Date.parse(cursor)) ? new Date(cursor) : new Date(`${anterior}T00:00:00-03:00`));
+  // Nunca se lê antes do dia útil anterior, mesmo com cursor ou --data antigos (QA-05).
+  const piso = new Date(`${anterior}T00:00:00-03:00`);
+  const pedido = o.desde ?? (typeof cursor === 'string' && !Number.isNaN(Date.parse(cursor)) ? new Date(cursor) : piso);
+  const desde = pedido > piso ? pedido : piso;
+  const inicioLeitura = o.agora();
 
   const porNumero = new Map<string, EntradaCadastroTime>();
   for (const e of o.cadastro) if (e.whatsapp !== null) porNumero.set(e.whatsapp, e);
 
-  const diaDesde = dataSaoPaulo(desde.toISOString());
-  const alvos = alvosDeResposta(await o.store.outbox.listar(), o.cadastro, diaUtilAnterior(diaDesde < o.hoje ? diaDesde : o.hoje));
+  const alvos = alvosDeResposta(await o.store.outbox.listar(), o.cadastro, anterior);
   let alvosComFalha = 0;
   const recebidas = alvos.length === 0 ? [] : await o.fonte.fetchInbound(desde, alvos, { aoFalhar: () => alvosComFalha++ });
   const resultado: ResultadoRespostas = {
@@ -128,6 +134,7 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
     discordanciasAbertas: 0,
     discordanciasSemItem: 0,
     alvosComFalha,
+    paraRevisao: 0,
   };
   const em = o.agora().toISOString();
   let ultima = desde.toISOString();
@@ -144,7 +151,7 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
       processadas.add(r.externaId);
       continue;
     }
-    const { intencao, novaData, itens } = await interpretador.interpretar(r.texto, o.hoje);
+    const { intencao, novaData, itens, revisar } = await interpretador.interpretar(r.texto, o.hoje);
     resultado.porIntencao[intencao]++;
     const diaResposta = dataSaoPaulo(r.recebidaEm);
     const candidatas = (await o.store.outbox.listar())
@@ -165,12 +172,17 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
     const detalhe = `${intencao}${novaData === undefined ? '' : ` (${novaData})`}: ${mask(r.texto)}`;
     if (mensagem === undefined) {
       resultado.semVinculo++;
-      await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'resposta_sem_vinculo', detalhe });
+      // Sem cobrança correspondente, pode ser conversa alheia: o texto não é gravado (QA-13).
+      await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'resposta_sem_vinculo' });
       processadas.add(r.externaId);
       continue;
     }
     await o.store.outbox.salvar(marcarRespondida(mensagem));
     await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'resposta', mensagemId: mensagem.id, detalhe });
+    if (revisar === true && mensagem.decisao_ids.length > 0) {
+      resultado.paraRevisao++;
+      await o.store.auditoria.registrar({ em, quem: pessoa.acessorias_user_id, acao: 'resposta_para_revisao', mensagemId: mensagem.id, detalhe });
+    }
     if (intencao === 'discorda') {
       // Aviso, devolutiva e reconhecimento não têm itens: nada é suspenso (AVISO-001).
       const contestadas = decisoesContestadas(mensagem, itens);
@@ -196,7 +208,9 @@ export async function processarRespostas(o: OpcoesProcessar): Promise<ResultadoR
   }
 
   await o.store.kv.salvar(CHAVE_PROCESSADAS, [...processadas].slice(-LIMITE_MEMORIA));
-  if (alvosComFalha === 0) await o.store.kv.salvar(CHAVE_CURSOR, ultima);
+  // Folga para respostas que chegam durante a leitura (QA-06); repetidas são filtradas pelo ID.
+  const teto = new Date(inicioLeitura.getTime() - FOLGA_CURSOR_MS).toISOString();
+  if (alvosComFalha === 0) await o.store.kv.salvar(CHAVE_CURSOR, ultima < teto ? ultima : teto);
   return resultado;
 }
 
@@ -207,6 +221,7 @@ export function renderRespostas(r: ResultadoRespostas): string {
     `Sem vínculo com mensagem enviada: ${r.semVinculo}`,
     `De números fora do cadastro do time: ${r.semCadastro}`,
     `Discordâncias abertas agora: ${r.discordanciasAbertas}`,
+    ...(r.paraRevisao > 0 ? [`Respostas ambíguas para você decidir (nada suspenso): ${r.paraRevisao} — veja "discordancia listar"`] : []),
     ...(r.alvosComFalha > 0 ? [`Conversas não localizadas no Zappy (serão tentadas de novo): ${r.alvosComFalha}`] : []),
     ...(r.discordanciasSemItem > 0 ? [`Discordâncias com número de item inexistente (nada suspenso; ver auditoria): ${r.discordanciasSemItem}`] : []),
     ...(r.discordanciasAbertas > 0 ? ['Decida com "gerente-virtual discordancia listar --dados <pasta>".'] : []),

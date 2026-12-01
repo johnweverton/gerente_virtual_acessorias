@@ -19,7 +19,7 @@ import {
   renderRespostas,
   type Intencao,
 } from '#src/respostas/index.js';
-import { listarRespostasSemEfeito, renderDiscordancias } from '#src/rodada/index.js';
+import { abrirDiscordancias, listarDiscordancias, listarRespostasSemEfeito, renderDiscordancias } from '#src/rodada/index.js';
 import { FileStore, InMemoryStore, type EntradaCadastroTime } from '#src/store/index.js';
 
 const temporarios: string[] = [];
@@ -124,6 +124,92 @@ describe('HeuristicReplyInterpreter (AC 4)', () => {
 
   it.each(['o item 2 está pronto?', 'o item 2 já foi feito?'])('QA: pergunta %j não suspende', async (texto) => {
     expect((await new HeuristicReplyInterpreter().interpretar(texto, HOJE)).intencao).toBe('duvida');
+  });
+
+  it.each([
+    'o item 2 não foi resolvido ainda',
+    'item 3 ainda não está concluído',
+    'item 2 não finalizado',
+    'não está resolvido o item 1',
+    'nunca enviei o item 2',
+    'não discordo, vou resolver',
+    'não é indevida não, vou fazer',
+    'o item 1 não está errado, resolvo hoje',
+    'quem disse que o item 2 está resolvido',
+    'item 2 não procede?',
+    'só o item 2 procede, os outros não procedem',
+    'todos menos o item 1 não procedem',
+    'não procede, exceto o item 3',
+    'o item 1 eu resolvo hoje. o 2 não procede',
+    'não procede o item 1. 2 também não',
+    'o item 2 não procede e nem o 3',
+    'já enviei email pro cliente sobre o item 1, aguardando retorno',
+    'discordo do item 1 e já resolvi o 3',
+    'isso é do João, item 2',
+    'não concordo, são 3 notas emitidas',
+  ])('QA independente: %j é ambígua e não suspende', async (texto) => {
+    const r = await new HeuristicReplyInterpreter().interpretar(texto, HOJE);
+    expect(r.intencao).not.toBe('discorda');
+    expect(r.itens).toBeUndefined();
+  });
+
+  it.each([
+    'o item 2 será resolvido até sexta',
+    'o item 2 vai ser concluído hoje',
+    'quando o item 1 for concluído eu aviso',
+    'o item 1 está quase pronto',
+    'item 3 continua sem ser resolvido',
+    'o item 2 precisa ser finalizado pelo cliente',
+    'o item 2 ainda falta, o resto foi feito',
+    'item 1 em andamento, metade já foi',
+    'as 2 não procedem',
+    'não procedem as 3',
+    'discordo, a nota é a 5, já foi baixada',
+    'não procede, o cliente está no 2º andar',
+  ])('QA 2ª rodada: %j vai ao gestor sem suspender', async (texto) => {
+    const r = await new HeuristicReplyInterpreter().interpretar(texto, HOJE);
+    expect(r).toMatchObject({ intencao: 'duvida', revisar: true });
+    expect(r.itens).toBeUndefined();
+  });
+
+  it.each([
+    'o CNPJ do cliente está incorreto, por isso atrasou, vou ajustar',
+    'a guia veio com valor incorreto, estou refazendo',
+    'ainda não está certo o prazo com o cliente',
+    'o cadastro da empresa não está correto, vou corrigir hoje',
+  ])('QA 2ª rodada: %j não é contestação', async (texto) => {
+    expect((await new HeuristicReplyInterpreter().interpretar(texto, HOJE)).intencao).not.toBe('discorda');
+  });
+
+  it.each(['o 2 é do fiscal', 'sobre o 3: quem cuida é a Maria', 'o 2 foi transferido para o João', 'o segundo pertence ao fiscal', '2 é do DP', 'item 2 quem cuida é o João, ok'])(
+    'QA 2ª rodada: %j chega ao gestor',
+    async (texto) => {
+      const r = await new HeuristicReplyInterpreter().interpretar(texto, HOJE);
+      expect(r.revisar).toBe(true);
+      expect(r.intencao).not.toBe('discorda');
+    },
+  );
+
+  it.each<[string, number[]]>([
+    ['pendência 2 não procede', [2]],
+    ['a 2 não procede', [2]],
+    ['a segunda não procede', [2]],
+    ['a primeira não é minha', [1]],
+    ['o 2º não procede', [2]],
+    ['itens: 1 e 3 não procedem', [1, 3]],
+    ['2) não procede', [2]],
+    ['2 - não procede', [2]],
+    ['#2 não procede', [2]],
+    ['não procede: 2', [2]],
+    ['o 5 não procede', [5]],
+    ['o quinto não procede', [5]],
+    ['item 2 não é comigo', [2]],
+    ['o item 2 não é da minha responsabilidade', [2]],
+    ['itens 1 e 2 estão incorretos', [1, 2]],
+    ['item 1 não é pendência minha', [1]],
+    ['o item 1 não está certo', [1]],
+  ])('QA independente: %j cita o item', async (texto, itens) => {
+    expect(await new HeuristicReplyInterpreter().interpretar(texto, HOJE)).toEqual({ intencao: 'discorda', itens });
   });
 
   it('extrairData ignora datas impossíveis', () => {
@@ -301,6 +387,76 @@ describe('processarRespostas (AC 2, 3, 5)', () => {
     expect(r.alvosComFalha).toBe(1);
     expect(await store.kv.obter(CHAVE_CURSOR)).toBeUndefined();
     expect(renderRespostas(r)).toContain('Conversas não localizadas');
+  });
+
+  it('resposta ambígua não suspende e vai para o gestor, que pode suspender', async () => {
+    const store = new InMemoryStore();
+    await store.outbox.registrar(msg());
+    const r = await processarRespostas({
+      fonte: fonte([resp('r1', '5511900000201', 'todos menos o item 1 não procedem')]),
+      store,
+      cadastro: CADASTRO,
+      hoje: HOJE,
+      agora: () => new Date('2026-11-27T15:00:00Z'),
+    });
+    expect(r.paraRevisao).toBe(1);
+    expect(await store.estado.listar()).toEqual([]);
+    expect(renderRespostas(r)).toContain('para você decidir');
+    const lista = renderDiscordancias([], await listarRespostasSemEfeito(store));
+    expect(lista).toContain('item 2: processo:70');
+    const base = { store, mensagemId: 'm1', motivo: 'confirmado por telefone', usuario: 'gestora', agora: () => new Date('2026-11-27T16:00:00Z') };
+    await expect(abrirDiscordancias({ ...base, itens: ['processo:999'] })).rejects.toThrow('não está na mensagem');
+    await expect(abrirDiscordancias({ ...base, itens: [] })).rejects.toThrow('Informe');
+    await expect(abrirDiscordancias({ ...base, itens: ['processo:70'], motivo: ' ' })).rejects.toThrow('motivo');
+    await expect(abrirDiscordancias({ ...base, itens: ['processo:70'], mensagemId: 'x' })).rejects.toThrow('não encontrada');
+    expect(await abrirDiscordancias({ ...base, itens: ['processo:70'] })).toEqual(['processo:70']);
+    const [d] = await listarDiscordancias(store);
+    expect(d).toMatchObject({ item: 'processo:70', quem: '201', situacao: 'aberta' });
+    expect(d?.argumento).toContain('todos menos o item 1');
+  });
+
+  it('N-04: abrir usa o texto da resposta ambígua, não o da última conversa', async () => {
+    const store = new InMemoryStore();
+    await store.outbox.registrar(msg());
+    await processarRespostas({
+      fonte: fonte([resp('a', '5511900000201', 'só o item 1 procede, os outros não procedem'), resp('b', '5511900000201', 'ok obrigado', '2026-11-27T13:05:00.000Z')]),
+      store,
+      cadastro: CADASTRO,
+      hoje: HOJE,
+      agora: () => new Date('2026-11-27T15:00:00Z'),
+    });
+    await abrirDiscordancias({ store, mensagemId: 'm1', itens: ['processo:70'], motivo: 'ok', usuario: 'g', agora: () => new Date('2026-11-27T16:00:00Z') });
+    expect((await listarDiscordancias(store))[0]?.argumento).toContain('só o item 1 procede');
+  });
+
+  it('QA-04: duas pessoas contestando o mesmo item aparecem as duas', async () => {
+    const store = new InMemoryStore();
+    await store.outbox.registrar(msg());
+    await store.outbox.registrar(msg({ id: 'm2', chave_idempotencia: 'k2', externa_id: 'z2', destinatario: '202' }));
+    await processarRespostas({
+      fonte: fonte([resp('a', '5511900000201', 'item 1 não procede'), resp('b', '5511900000202', 'item 1 não é meu')]),
+      store,
+      cadastro: CADASTRO,
+      hoje: HOJE,
+      agora: () => new Date('2026-11-27T15:00:00Z'),
+    });
+    const lista = await listarDiscordancias(store);
+    expect(lista.map((d) => [d.item, d.quem])).toEqual([
+      ['solicitacao:9101', '201'],
+      ['solicitacao:9101', '202'],
+    ]);
+    expect(renderDiscordancias(lista)).toContain('1 aberta(s)');
+  });
+
+  it('QA-05, QA-06 e QA-13: janela limitada, cursor com folga e conversa sem vínculo sem texto', async () => {
+    const store = new InMemoryStore();
+    await store.kv.salvar(CHAVE_CURSOR, '2026-11-16T10:00:00.000Z');
+    await store.outbox.registrar(msg({ enviada_em: '2026-11-27T14:00:00.000Z' }));
+    const f = fonte([resp('a', '5511900000201', 'assunto pessoal', '2026-11-27T13:00:00.000Z'), resp('b', '5511900000201', 'ok', '2026-11-27T14:59:00.000Z')]);
+    await processarRespostas({ fonte: f, store, cadastro: CADASTRO, hoje: HOJE, agora: () => new Date('2026-11-27T15:00:00Z') });
+    expect(f.desdes[0]?.toISOString()).toBe('2026-11-26T03:00:00.000Z');
+    expect(await store.kv.obter(CHAVE_CURSOR)).toBe('2026-11-27T14:55:00.000Z');
+    expect(JSON.stringify(await store.auditoria.listar())).not.toContain('assunto pessoal');
   });
 
   it('número de item só vale para os itens numerados (4); sem número, valem todos', () => {

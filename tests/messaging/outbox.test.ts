@@ -42,6 +42,7 @@ const VALIDAS: [StatusMensagem, StatusMensagem][] = [
   ['rascunho', 'aprovada'],
   ['rascunho', 'descartada'],
   ['aprovada', 'enviada'],
+  ['aprovada', 'descartada'],
   ['enviada', 'entregue'],
   ['entregue', 'lida'],
   ['lida', 'respondida'],
@@ -62,9 +63,9 @@ describe('máquina de estados do outbox (AC 4)', () => {
     STATUS_MENSAGEM.filter((para) => !VALIDAS.some(([a, b]) => a === de && b === para)).map((para) => [de, para] as const),
   );
 
-  it('cobre todas as 64 combinações (9 válidas, 55 inválidas)', () => {
-    expect(invalidas).toHaveLength(55);
-    expect(Object.values(TRANSICOES).flat()).toHaveLength(9);
+  it('cobre todas as 64 combinações (10 válidas, 54 inválidas)', () => {
+    expect(invalidas).toHaveLength(54);
+    expect(Object.values(TRANSICOES).flat()).toHaveLength(10);
   });
 
   it.each(invalidas)('%s → %s lança TransicaoInvalidaError', (de, para) => {

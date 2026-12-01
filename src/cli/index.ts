@@ -73,6 +73,7 @@ Uso:
   gerente-virtual conferir --fotos <pasta> --dados <pasta> [--data YYYY-MM-DD]
   gerente-virtual discordancia listar --dados <pasta>
   gerente-virtual discordancia avisar --fotos <pasta> --dados <pasta>
+  gerente-virtual discordancia abrir <tipo:id...> --mensagem <id> --motivo <texto> --dados <pasta>
   gerente-virtual discordancia aceitar|recusar <tipo:id...>|--mensagem <id> --motivo <texto> [--ate YYYY-MM-DD]
                           [--fotos <pasta>] --dados <pasta>
 
@@ -91,6 +92,9 @@ Comando respostas:
   fila e o estado. "Discordo do item 2" ou "item 2 já resolvi" suspende só o item 2;
   discordância sem número suspende todos. A mensagem citada no WhatsApp tem prioridade;
   resposta a aviso ou devolutiva não suspende nada e aparece em "discordancia listar".
+  Resposta ambígua (negação, "menos", número não entendido) também não suspende: o gestor
+  lê em "discordancia listar" e, se for o caso, usa "discordancia abrir". A leitura nunca
+  volta além do dia útil anterior. "enviar" só manda mensagens geradas no próprio dia.
 
 Comando discordancia (decisão do gestor):
   "listar" mostra os itens suspensos e o argumento da pessoa; "aceitar" tira o item da

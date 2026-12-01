@@ -33,10 +33,12 @@ export interface ResultadoEnviar {
   confirmado: boolean;
   /** Na prévia: as que seriam enviadas; confirmado: as enviadas. */
   enviadas: { id: string; destinatario: string }[];
-  falhas: { id: string; destinatario: string; motivo: string; erro: string }[];
+  falhas: { id: string; destinatario: string; motivo: string; erro: string; incerta?: true }[];
   semNumero: { id: string; destinatario: string }[];
   /** Mensagens com item que entrou em discordância depois de geradas: não saem. */
   comItemSuspenso: { id: string; destinatario: string; itens: number }[];
+  /** Geradas em outro dia ou aviso sobre item já decidido: não saem. */
+  vencidas: { id: string; destinatario: string; motivo: 'outro_dia' | 'aviso_decidido' }[];
   /** Envio interrompido no meio (o processo caiu): pode ter saído. Conferir no Zappy antes de liberar. */
   pendentes: { id: string; destinatario: string }[];
   statusAtualizados: number;
@@ -45,7 +47,7 @@ export interface ResultadoEnviar {
 export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar> {
   const numeros = new Map(o.cadastro.map((e) => [e.acessorias_user_id, e]));
   const aprovadas = (await o.store.outbox.listar()).filter((m) => m.status === 'aprovada');
-  const r: ResultadoEnviar = { confirmado: o.confirmar, enviadas: [], falhas: [], semNumero: [], comItemSuspenso: [], pendentes: [], statusAtualizados: 0 };
+  const r: ResultadoEnviar = { confirmado: o.confirmar, enviadas: [], falhas: [], semNumero: [], comItemSuspenso: [], vencidas: [], pendentes: [], statusAtualizados: 0 };
   for (const id of o.liberar ?? []) {
     await o.store.kv.salvar(chaveEnviando(id), false);
     await o.store.auditoria.registrar({ em: o.agora().toISOString(), quem: o.usuario, acao: 'liberar_envio', mensagemId: id });
@@ -58,6 +60,11 @@ export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar>
     }
     if ((await o.store.kv.obter(chaveEnviando(m.id))) === true) {
       r.pendentes.push({ id: m.id, destinatario: m.destinatario });
+      continue;
+    }
+    const vencida = await motivoVencida(o.store, m, o.hoje);
+    if (vencida !== null) {
+      r.vencidas.push({ id: m.id, destinatario: m.destinatario, motivo: vencida });
       continue;
     }
     const suspensos = await contarSuspensos(o.store, m, o.hoje);
@@ -79,10 +86,16 @@ export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar>
     });
     const em = o.agora().toISOString();
     if (!resultado.ok) {
-      r.falhas.push({ id: m.id, destinatario: m.destinatario, motivo: resultado.motivo ?? 'retentavel', erro: resultado.erro });
+      r.falhas.push({
+        id: m.id,
+        destinatario: m.destinatario,
+        motivo: resultado.motivo ?? 'retentavel',
+        erro: resultado.erro,
+        ...(resultado.incerta === true ? { incerta: true as const } : {}),
+      });
       await o.store.auditoria.registrar({ em, quem: o.usuario, acao: 'falha_envio', mensagemId: m.id, detalhe: resultado.erro });
-      // O canal respondeu com falha: a mensagem não saiu e pode ser reenviada.
-      await o.store.kv.salvar(chaveEnviando(m.id), false);
+      // Só libera o reenvio quando é certo que não saiu; na dúvida, fica pendente (QA-10).
+      if (resultado.incerta !== true) await o.store.kv.salvar(chaveEnviando(m.id), false);
       continue;
     }
     const enviada = transicionar(m, 'enviada', { externaId: resultado.externaId, em });
@@ -94,6 +107,30 @@ export async function enviarAprovadas(o: OpcoesEnviar): Promise<ResultadoEnviar>
   }
   if (o.confirmar) r.statusAtualizados = await atualizarStatusEntrega(o.store, o.canal);
   return r;
+}
+
+/** Dia de geração; em mensagens anteriores ao campo, o dia do `run_id` (UTC). Sem nenhum dos dois, vale o dia de hoje. */
+function dataDaGeracao(m: Mensagem): string | null {
+  if (m.gerada_em !== undefined) return m.gerada_em;
+  const r = /^run-(\d{4})(\d{2})(\d{2})T/u.exec(m.run_id);
+  return r === null ? null : `${r[1] ?? ''}-${r[2] ?? ''}-${r[3] ?? ''}`;
+}
+
+function diaAnterior(dia: string): string {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+async function motivoVencida(store: Store, m: Mensagem, hoje: string): Promise<'outro_dia' | 'aviso_decidido' | null> {
+  // A devolutiva continua verdadeira no dia seguinte; as demais dependem do dia em que foram geradas.
+  // Mensagens anteriores ao campo `gerada_em` usam o dia do run_id, com 1 dia de tolerância (UTC).
+  const dia = dataDaGeracao(m);
+  if (m.template !== 'devolutiva' && dia !== null && dia !== hoje && dia !== diaAnterior(hoje)) return 'outro_dia';
+  if (m.template !== 'devolutiva' && m.gerada_em !== undefined && m.gerada_em !== hoje) return 'outro_dia';
+  if (m.contestados === undefined) return null;
+  const abertos = new Set((await store.estado.listar()).filter((e) => e.discordanciaAberta).map((e) => `${e.itemTipo}:${e.itemId}`));
+  return m.contestados.every((i) => abertos.has(i)) ? null : 'aviso_decidido';
 }
 
 async function contarSuspensos(store: Store, m: Mensagem, hoje: string): Promise<number> {
@@ -146,6 +183,7 @@ export function renderEnvio(r: ResultadoEnviar): string {
     ...r.enviadas.map((e) => `  ${e.id} → ${e.destinatario}`),
   ];
   if (r.falhas.length > 0) l.push(`Falhas: ${r.falhas.length}`, ...r.falhas.map((f) => `  ${f.id} → ${f.destinatario}: ${f.motivo} — ${f.erro}`));
+    if (r.falhas.some((f) => f.incerta)) l.push('  Falha sem confirmação: a mensagem pode ter saído. Confira no Zappy antes de usar --liberar <id>.');
   if (r.semNumero.length > 0) {
     l.push(`Sem WhatsApp ou em modo sombra no cadastro (não enviadas): ${r.semNumero.length}`, ...r.semNumero.map((s) => `  ${s.id} → ${s.destinatario}`));
   }
@@ -154,6 +192,14 @@ export function renderEnvio(r: ResultadoEnviar): string {
       `Com item suspenso por discordância (não enviadas): ${r.comItemSuspenso.length}`,
       ...r.comItemSuspenso.map((s) => `  ${s.id} → ${s.destinatario} (${s.itens} suspenso(s))`),
       '  Descarte com "fila descartar <id>" e gere de novo com "cobrar".',
+    );
+  }
+  if (r.vencidas.length > 0) {
+    const motivos = { outro_dia: 'gerada em outro dia', aviso_decidido: 'aviso sobre item já decidido' };
+    l.push(
+      `Vencidas (não enviadas): ${r.vencidas.length}`,
+      ...r.vencidas.map((v) => `  ${v.id} → ${v.destinatario}: ${motivos[v.motivo]}`),
+      '  Descarte com "fila descartar <id>".',
     );
   }
   if (r.pendentes.length > 0) {

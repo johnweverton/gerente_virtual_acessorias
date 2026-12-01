@@ -130,7 +130,7 @@ describe('envio de texto (AC 1, 3)', () => {
 
   it('2xx sem ID é falha definitiva', async () => {
     const r = await canal(fetchFalso(resposta(200, 'não-json')).fn).send(out);
-    expect(r).toEqual({ ok: false, motivo: 'definitiva', erro: 'Zappy: resposta de envio sem ID da mensagem.' });
+    expect(r).toEqual({ ok: false, motivo: 'definitiva', incerta: true, erro: 'Zappy: resposta de envio sem ID da mensagem.' });
   });
 
   it('400 OfficialApiWindowError → janela_24h', async () => {

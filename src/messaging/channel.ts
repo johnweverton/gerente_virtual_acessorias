@@ -28,7 +28,8 @@ export type MotivoFalhaEnvio = 'retentavel' | 'definitiva' | 'janela_24h';
 /** Resultado de `send`: sucesso com ID externo ou falha (a mensagem continua reenviável). */
 export type SendResult =
   | { ok: true; externaId: string }
-  | { ok: false; erro: string; motivo?: MotivoFalhaEnvio };
+  /** `incerta`: a falha não garante que a mensagem deixou de ser entregue. */
+  | { ok: false; erro: string; motivo?: MotivoFalhaEnvio; incerta?: true };
 
 /** Mensagem recebida (resposta de colaborador ou cliente). */
 export interface InboundMessage {

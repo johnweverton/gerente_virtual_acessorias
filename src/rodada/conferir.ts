@@ -14,7 +14,7 @@
  */
 import { lerFixtures } from '#src/cli/fixtures.js';
 import type { ItemTipo, Mensagem } from '#src/domain/index.js';
-import { agruparItens, blocosNumerados, catalogo, chaveIdempotencia, descreverItem, linhasOcultas, negrito } from '#src/messaging/index.js';
+import { agruparItens, blocosNumerados, catalogo, chaveIdempotencia, chaveLivre, comChave, descreverItem, linhasOcultas, negrito } from '#src/messaging/index.js';
 import { mask as maskPadrao, type Mask } from '#src/privacy/index.js';
 import { isEncerrado, itemSuspenso, type Regras } from '#src/rules/index.js';
 import { aplicarCadastro, itemDaDecisao, type EntradaCadastroTime, type Store } from '#src/store/index.js';
@@ -76,18 +76,28 @@ function gruposDoRetorno(iguais: readonly ItemConferido[]) {
   return agruparItens(iguais.map(({ decisaoId, empresa, assunto, passo }) => ({ decisaoId, empresa, assunto, passo })));
 }
 
-export function corpoRetorno(nome: string, iguais: readonly ItemConferido[], andaram: number, maxItens = 4): string {
+export interface ContextoRetorno {
+  /** A pessoa respondeu à cobrança da manhã. */
+  respondeu?: boolean;
+  /** Nenhum dos itens é dela (liderança ou colega). */
+  apoio?: boolean;
+}
+
+export function corpoRetorno(nome: string, iguais: readonly ItemConferido[], andaram: number, maxItens = 4, contexto: ContextoRetorno = {}): string {
   const primeiro = nome.split(' ')[0] ?? nome;
   const n = iguais.length;
   const grupos = gruposDoRetorno(iguais);
   const linhas = [
     negrito(`Oi, ${primeiro}!`),
-    `De manhã te mandei ${plural(n, 'a pendência', 'as pendências')}, não tive retorno e conferi agora: *${plural(n, 'segue igual', 'seguem iguais')}*.`,
+    contexto.respondeu === true
+      ? `Obrigado pela resposta! Conferi agora ${plural(n, 'a pendência', 'as pendências')} da manhã: *${plural(n, 'segue igual', 'seguem iguais')}*.`
+      : `De manhã te mandei ${plural(n, 'a pendência', 'as pendências')}, não tive retorno e conferi agora: *${plural(n, 'segue igual', 'seguem iguais')}*.`,
     '',
     ...blocosNumerados(grupos.slice(0, maxItens)),
     ...linhasOcultas(grupos, maxItens),
-    '*Consegue resolver hoje?*',
-    'Se estiver travado, me conta aqui o que está acontecendo e registra na solicitação o motivo e o próximo passo com data.',
+    ...(contexto.apoio === true
+      ? ['*Consegue apoiar hoje?*', 'Alinhe com quem é responsável e garanta o registro do motivo e do próximo passo com data.']
+      : ['*Consegue resolver hoje?*', 'Se estiver travado, me conta aqui o que está acontecendo e registra na solicitação o motivo e o próximo passo com data.']),
     '*Prazo:* hoje até o fim do dia.',
     '',
   ];
@@ -151,7 +161,10 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
     const andaram = itens.length - iguais.length;
     const tipo: 'retorno' | 'reconhecimento' = iguais.length > 0 ? 'retorno' : 'reconhecimento';
     const nome = nomes.get(m.destinatario) ?? m.destinatario;
-    const corpo = mask(tipo === 'retorno' ? corpoRetorno(nome, iguais, andaram, o.maxItens) : corpoReconhecimento(nome, andaram));
+    const corpo = mask(tipo === 'retorno' ? corpoRetorno(nome, iguais, andaram, o.maxItens, {
+      respondeu: m.status === 'respondida',
+      apoio: iguais.every((i) => !descreverItem(i.itemTipo, i.itemId, cat).responsaveisIds.includes(m.destinatario)),
+    }) : corpoReconhecimento(nome, andaram));
     const chave = chaveIdempotencia(m.destinatario, `${o.hoje}:conferencia:${m.id}`, itens.map((i) => `${i.itemTipo}:${i.itemId}`));
     const nova: Mensagem = {
       id: `msg-${chave.slice(0, 16)}`,
@@ -169,14 +182,15 @@ export async function conferir(o: OpcoesConferir): Promise<ResultadoConferir> {
       numeracao: tipo === 'retorno' ? gruposDoRetorno(iguais).slice(0, o.maxItens ?? 4).map((g) => g.map((i) => i.decisaoId)) : [],
       regra_versao_id: m.regra_versao_id,
       chave_idempotencia: chave,
+      gerada_em: o.hoje,
     };
-    const r = await o.store.outbox.registrar(nova);
+    const r = await o.store.outbox.registrar(comChave(nova, await chaveLivre(o.store.outbox, nova.chave_idempotencia)));
     if (!r.criada) {
       resultado.jaExistentes++;
       continue;
     }
-    resultado.criadas.push({ id: nova.id, destinatario: m.destinatario, tipo });
-    await o.store.auditoria.registrar({ em: inicio, quem: o.usuario, acao: 'gerar', mensagemId: nova.id, detalhe: `${tipo}: ${itens.length} item(ns)` });
+    resultado.criadas.push({ id: r.mensagem.id, destinatario: m.destinatario, tipo });
+    await o.store.auditoria.registrar({ em: inicio, quem: o.usuario, acao: 'gerar', mensagemId: r.mensagem.id, detalhe: `${tipo}: ${itens.length} item(ns)` });
   }
 
   await o.store.execucoes.registrar({

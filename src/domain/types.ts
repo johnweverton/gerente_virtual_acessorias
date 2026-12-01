@@ -170,6 +170,10 @@ export interface Mensagem {
   decisao_ids: string[];
   /** Decisões de cada item numerado no corpo (Story 2.13). Ausente: um item por decisão. */
   numeracao?: string[][];
+  /** Dia (`YYYY-MM-DD`) para o qual a mensagem foi gerada; só sai nesse dia. */
+  gerada_em?: string;
+  /** Itens (`tipo:id`) de um aviso de discordância à liderança. */
+  contestados?: string[];
   /** Versão de regra vigente na geração (Decisão do PO 6). */
   regra_versao_id: string;
   /** Chave para evitar envio duplicado (Decisão do PO 6). */

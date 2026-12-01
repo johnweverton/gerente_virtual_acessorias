@@ -18,7 +18,10 @@ import {
   enviarAprovadas,
   listarFila,
   renderEnvio,
+  avisarLideres,
+  decidirDiscordancias,
 } from '#src/rodada/index.js';
+import { chaveLivre, comChave } from '#src/messaging/index.js';
 import { FileStore, InMemoryStore, type EntradaCadastroTime } from '#src/store/index.js';
 import { SEGREDOS_PLANTADOS, expectSemSegredos } from '../helpers/secret-scan.js';
 
@@ -285,12 +288,15 @@ describe('fila (AC 2)', () => {
     await s.outbox.registrar(msg({ id: 'm2', chave_idempotencia: 'k2', status: 'aprovada' }));
     await expect(aprovar(s, ['m2'], AUTOR)).rejects.toThrow(FilaError);
     await expect(aprovar(s, ['nao'], AUTOR)).rejects.toThrow('não encontrada');
-    await expect(descartar(s, 'm2', AUTOR)).rejects.toThrow(FilaError);
+    await s.outbox.registrar(msg({ id: 'm3', chave_idempotencia: 'k3', status: 'enviada' }));
+    await expect(descartar(s, 'm3', AUTOR)).rejects.toThrow(FilaError);
     await expect(editar(s, 'm2', 'novo', AUTOR)).rejects.toThrow(FilaError);
     await expect(editar(s, 'm1', '   ', AUTOR)).rejects.toThrow('vazio');
     expect((await listarFila(s)).map((m) => m.id).sort()).toEqual(['m1', 'm2']);
     expect(await aprovar(s, 'todas', AUTOR)).toHaveLength(1);
     expect(await listarFila(s, false)).toHaveLength(2);
+    // QA-03: uma aprovada que não pode sair é descartável.
+    expect((await descartar(s, 'm2', AUTOR)).status).toBe('descartada');
   });
 
   it('erros da fila no CLI são argumentos inválidos', async () => {
@@ -345,6 +351,99 @@ describe('enviar (AC 3)', () => {
     await s.estado.salvar({ itemTipo: 'solicitacao', itemId: '1', vezesCobrado: 1, ultimaCobrancaEm: DATA, discordanciaAberta: false, dispensa: { ate: '2026-12-01' } });
     expect((await enviarAprovadas({ ...base, hoje: '2026-12-01' })).comItemSuspenso).toHaveLength(1);
     expect((await enviarAprovadas({ ...base, confirmar: false, hoje: '2026-12-02' })).enviadas).toHaveLength(1);
+  });
+
+  it('QA-03: mensagem de outro dia e aviso sobre item já decidido não saem', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg({ status: 'aprovada', gerada_em: '2026-11-27' }));
+    await s.outbox.registrar(msg({ id: 'm2', chave_idempotencia: 'k2', status: 'aprovada', template: 'aviso_lider', decisao_ids: [], gerada_em: DATA, contestados: ['solicitacao:1'] }));
+    const base = { store: s, cadastro: CADASTRO, hoje: DATA, agora: () => new Date('2026-11-28T11:00:00Z'), usuario: 'g', confirmar: false, canal: { send: () => Promise.reject(new Error('x')) } };
+    const r = await enviarAprovadas(base);
+    expect(r.vencidas.map((v) => [v.id, v.motivo])).toEqual([
+      ['m1', 'outro_dia'],
+      ['m2', 'aviso_decidido'],
+    ]);
+    expect(renderEnvio(r)).toContain('gerada em outro dia');
+    await s.estado.salvar({ itemTipo: 'solicitacao', itemId: '1', vezesCobrado: 0, ultimaCobrancaEm: null, discordanciaAberta: true });
+    expect((await enviarAprovadas(base)).enviadas.map((e) => e.id)).toEqual(['m2']);
+  });
+
+  it('N-03 e N-05: sem gerada_em vale o dia do run_id; devolutiva de ontem ainda sai', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg({ status: 'aprovada', run_id: 'run-20261125T100000Z-x' }));
+    await s.outbox.registrar(msg({ id: 'm2', chave_idempotencia: 'k2', status: 'aprovada', template: 'devolutiva', decisao_ids: [], gerada_em: '2026-11-25' }));
+    const r = await enviarAprovadas({
+      store: s,
+      canal: { send: () => Promise.reject(new Error('x')) },
+      cadastro: CADASTRO,
+      hoje: DATA,
+      agora: () => new Date('2026-11-28T11:00:00Z'),
+      usuario: 'g',
+      confirmar: false,
+    });
+    expect(r.vencidas.map((v) => v.id)).toEqual(['m1']);
+    expect(r.enviadas.map((e) => e.id)).toEqual(['m2']);
+  });
+
+  it('N-02: mensagem descartada não impede gerar de novo no mesmo dia', async () => {
+    const s = new InMemoryStore();
+    const m = msg({ status: 'descartada' });
+    await s.outbox.registrar(m);
+    const chave = await chaveLivre(s.outbox, m.chave_idempotencia);
+    expect(chave).not.toBe(m.chave_idempotencia);
+    const nova = comChave({ ...m, status: 'rascunho' }, chave);
+    expect((await s.outbox.registrar(nova)).criada).toBe(true);
+    expect(await chaveLivre(s.outbox, m.chave_idempotencia)).toBe(chave);
+    expect((await s.outbox.registrar(nova)).criada).toBe(false);
+  });
+
+  it('N-01: o aviso de um item que continua aberto é gerado depois de decidir o outro', async () => {
+    const s = new InMemoryStore();
+    const colab = (id: string, lider: string | null) => ({ id, acessorias_user_id: id, nome: `Pessoa ${id}`, email: null, whatsapp: null, departamento_id: null, lider_id: lider, modo_envio: 'sombra' as const });
+    const ctx = {
+      store: s,
+      cadastro: CADASTRO,
+      fotos: { colaboradores: [colab('201', '210'), colab('210', null)], departamentos: [], empresas: [], solicitacoes: [], interacoes: [], processos: [], estado: null },
+      hoje: DATA,
+      runId: 'run-1',
+      agora: () => new Date('2026-11-28T11:00:00Z'),
+      usuario: 'g',
+    };
+    await s.outbox.registrar(msg({ status: 'enviada', enviada_em: '2026-11-28T10:00:00.000Z', externa_id: 'z1', decisao_ids: ['r:processo:1', 'r:processo:2'] }));
+    for (const id of ['1', '2']) {
+      await s.estado.salvar({ itemTipo: 'processo', itemId: id, vezesCobrado: 1, ultimaCobrancaEm: DATA, discordanciaAberta: true });
+      await s.auditoria.registrar({ em: '2026-11-28T10:30:00.000Z', quem: '201', acao: 'discordancia_aberta', mensagemId: 'm1', itemTipo: 'processo', itemId: id, detalhe: 'discorda: não é meu' });
+    }
+    expect((await avisarLideres(ctx, await listarDiscordancias(s))).criadas).toHaveLength(1);
+    expect((await avisarLideres(ctx, await listarDiscordancias(s))).jaExistentes).toBe(1);
+    await decidirDiscordancias({ store: s, veredito: 'recusar', itens: ['processo:1'], motivo: 'x', ate: null, usuario: 'g', agora: ctx.agora });
+    const r = await avisarLideres(ctx, await listarDiscordancias(s));
+    expect(r.criadas).toHaveLength(1);
+    const novo = (await s.outbox.obter(r.criadas[0]?.id ?? ''))?.contestados;
+    expect(novo).toEqual(['processo:2']);
+  });
+
+  it('QA-10: falha sem confirmação fica pendente em vez de reenviar', async () => {
+    const s = new InMemoryStore();
+    await s.outbox.registrar(msg({ status: 'aprovada' }));
+    let envios = 0;
+    const base = {
+      store: s,
+      cadastro: CADASTRO,
+      hoje: DATA,
+      agora: () => new Date('2026-11-28T11:00:00Z'),
+      usuario: 'g',
+      confirmar: true,
+      canal: {
+        send: () => {
+          envios++;
+          return Promise.resolve({ ok: false as const, motivo: 'retentavel' as const, incerta: true as const, erro: 'rede' });
+        },
+      },
+    };
+    expect(renderEnvio(await enviarAprovadas(base))).toContain('pode ter saído');
+    expect((await enviarAprovadas(base)).pendentes).toHaveLength(1);
+    expect(envios).toBe(1);
   });
 
   it('ENVIO-001: envio interrompido fica pendente de verificação e só sai de novo com --liberar', async () => {
@@ -429,6 +528,12 @@ describe('textos da conferência (AC 4)', () => {
     expect(t).toContain('Obrigado pelo andamento em 2 itens.');
     expect(t).toContain('me responda aqui com o número dele');
     expect(corpoRetorno('Bruno', [item(1)], 0)).toContain('a pendência, não tive retorno e conferi agora: *segue igual*.');
+  });
+
+  it('QA-11: o retorno reconhece quem respondeu e pede apoio a quem não é responsável', () => {
+    expect(corpoRetorno('Ana', [item(1)], 0, 4, { respondeu: true })).toContain('Obrigado pela resposta!');
+    expect(corpoRetorno('Ana', [item(1)], 0, 4, { respondeu: true })).not.toContain('não tive retorno');
+    expect(corpoRetorno('Líder', [item(1)], 0, 4, { apoio: true })).toContain('*Consegue apoiar hoje?*');
   });
 
   it('reconhecimento no singular e no plural', () => {

@@ -10,6 +10,7 @@ import { ZappyChannel, type ZappyFetch } from '#src/messaging/zappy-channel.js';
 import type { Mask } from '#src/privacy/index.js';
 import {
   FilaError,
+  abrirDiscordancias,
   aprovar,
   avisarLideres,
   cobrar,
@@ -244,8 +245,18 @@ export async function executarRodada(comando: string, argv: readonly string[], c
           return { texto: renderAvisos(r), codigo: 0 };
         });
       }
+      if (acao === 'abrir') {
+        const { mensagem, motivo: texto } = v;
+        if (itens.length === 0 || mensagem === undefined || texto === undefined || v.ate !== undefined || v.fotos !== undefined) {
+          throw new ArgumentoError('Use "discordancia abrir <tipo:id...> --mensagem <id> --motivo <texto> --dados <pasta>".');
+        }
+        return await comTrava(dados, async () => {
+          const abertos = await abrirDiscordancias({ store: await FileStore.abrir(dados, ctx.mask), mensagemId: mensagem, itens, motivo: texto, usuario, agora: ctx.agora });
+          return { texto: `Itens suspensos até a decisão: ${abertos.length}\n${abertos.map((i) => `  ${i}`).join('\n')}\n`, codigo: 0 };
+        });
+      }
       if (acao !== 'aceitar' && acao !== 'recusar') {
-        throw new ArgumentoError('Use "discordancia listar|avisar|aceitar|recusar".');
+        throw new ArgumentoError('Use "discordancia listar|avisar|abrir|aceitar|recusar".');
       }
       if (itens.length === 0 && v.mensagem === undefined) throw new ArgumentoError('Informe os itens (tipo:id) ou --mensagem <id>.');
       if (v.motivo === undefined || v.motivo.trim() === '') throw new ArgumentoError('--motivo é obrigatório.');

@@ -11,6 +11,8 @@ export interface Interpretacao {
   intencao: Intencao;
   /** `YYYY-MM-DD`, só em `nova_data`. */
   novaData?: string;
+  /** Resposta ambígua (negação, exceção, número não entendido): nada é suspenso; o gestor decide. */
+  revisar?: true;
   /** Números de item citados na resposta (`item 2`), só em `discorda`. Item dado como resolvido conta como contestação. */
   itens?: number[];
 }
@@ -55,6 +57,20 @@ const DISCORDA = [
   'nao estao atrasados',
   'nao estao atrasadas',
   'nao dependem de mim',
+  'nao e comigo',
+  'nao e da minha responsabilidade',
+  'nao e pendencia minha',
+];
+/** Valem como contestação só quando há item citado: sem ele, descrevem o motivo do atraso. */
+const DISCORDA_COM_ITEM = [
+  'nao esta certo',
+  'nao esta correto',
+  'nao estao certos',
+  'nao estao corretos',
+  'incorreto',
+  'incorreta',
+  'incorretos',
+  'incorretas',
 ];
 /** Conclusão inequívoca: vale mesmo com uma data citada ("resolvido em 25/11"). */
 const JA_RESOLVI_FORTE = [
@@ -162,31 +178,44 @@ export function extrairData(textoNormalizado: string, hoje: string): string | nu
 
 const NUMERO = String.raw`\d{1,3}(?![\d/])`;
 const SEPARADOR = String.raw`(?:-|\s*(?:,|\be\b|\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?)`;
-const CITACAO = new RegExp(String.raw`\bite(?:m|ns)\s*(?:n[o.]*\s*|#\s*)?(${NUMERO}(?:${SEPARADOR}${NUMERO})*)`, 'gu');
+const CITACAO = new RegExp(String.raw`\bite(?:m|ns)\s*(?:n[o.]*\s*|#\s*|:\s*)?(${NUMERO}(?:${SEPARADOR}${NUMERO})*)`, 'gu');
 const INTERVALO = /(\d+)(?:-|\s*(?:\ba\b|\bate\b)\s*(?:o\s+)?(?:(?:item|itens)\s+)?)(?=(\d+))/gu;
 const MAIOR_INTERVALO = 50;
 
-const ORDINAIS: Record<string, number> = { primeiro: 1, segundo: 2, terceiro: 3, quarto: 4 };
-const CARDINAIS: Record<string, number> = { um: 1, dois: 2, tres: 3, quatro: 4 };
-/** Número solto (só 1 a 4, os exibidos) no começo ou depois de artigo: "2 nao procede", "discordo do 2". */
-const SOLTO = /(?:^|\b(?:o|os|do|dos|no|nos|numero)\s+)([1-4](?:\s*(?:,|\be\b)\s*(?:o\s+)?[1-4])*)(?=\s*(?:$|[,.;!]|nao\b|esta\b|estao\b|ja\b))/gu;
+const ORDINAIS: Record<string, number> = { primeir: 1, segund: 2, terceir: 3, quart: 4, quint: 5 };
+const CARDINAIS: Record<string, number> = { um: 1, dois: 2, tres: 3, quatro: 4, cinco: 5 };
+/** Número solto (um dígito) no começo, depois de pontuação, "#" ou artigo: "a 2 nao procede". */
+const SOLTO =
+  /(?:(?:^|[.;!:]\s*|#\s*)([1-9](?:\s*(?:,|\be\b)\s*(?:o\s+|a\s+)?[1-9])*)(?![\d/])\s*[º°]?(?=\s*(?:$|[,.;!?)]|-|nao\b|esta\b|estao\b|ja\b|tambem\b))|\b(?:o|a|do|da|no|na|numero)\s+([1-9](?:\s*(?:,|\be\b)\s*(?:o\s+|a\s+)?[1-9])*)(?![\d/])\s*[º°]?(?=\s*(?:$|nao\b|esta\b|estao\b|ja\b|tambem\b)))/gu;
 
-/** Reescreve ordinais e números por extenso como "item N". */
+/** Palavras que invertem ou condicionam a lista citada: a leitura automática não é segura. */
+const EXCECAO = /\b(?:menos|exceto|salvo|so|somente|apenas|outro|outra|outros|outras|demais|nem|quem disse)\b/u;
+/** Número curto solto que pode ser uma citação não entendida (datas e durações ficam de fora). */
+const NUMERO_NO_TEXTO = /(?<![\p{L}\d/])\d{1,2}(?![\d/a-zA-ZÀ-ſ])(?!\s*(?:dias?|horas?|mes|meses|vezes)\b)|\b(?:primeir|segund|terceir|quart|quint)[oa]\b/u;
+/** Futuro, condição ou andamento: o item citado ainda não está resolvido. */
+const ANDAMENTO = /\b(?:sera|serao|vai ser|vao ser|quando|assim que|precisa|precisam|ainda|falta|faltam|quase|andamento|continua|metade|sem|pendente|vou|estou|refaz\w*)\b/u;
+/** Diz de quem é o item: o gestor precisa ler. */
+const DE_OUTRA_PESSOA = /\b(?:e d[oae]s?|e de|quem cuida|pertence|transferid\w*|passei para|repassei|responsavel e)\b/u;
+const NEGACOES = new Set(['nao', 'nunca', 'nem']);
+
+/** Reescreve "pendência", ordinais e números por extenso como "item N". */
 function padronizarCitacoes(t: string): string {
   return t
-    .replace(/\b(primeiro|segundo|terceiro|quarto)\s+item\b/gu, (_, o: string) => `item ${ORDINAIS[o] ?? 0}`)
-    .replace(/\bo\s+(primeiro|segundo|terceiro|quarto)\b(?=\s*(?:$|[,.;!]|nao\b|esta\b|ja\b))/gu, (_, o: string) => `item ${ORDINAIS[o] ?? 0}`)
+    .replace(/\bpendencias\b/gu, 'itens')
+    .replace(/\bpendencia\b/gu, 'item')
+    .replace(/\b(primeir|segund|terceir|quart|quint)[oa]\s+item\b/gu, (_, o: string) => `item ${ORDINAIS[o] ?? 0}`)
+    .replace(
+      /\b[oa]\s+(primeir|segund|terceir|quart|quint)[oa]\b(?=\s*(?:$|[,.;!?]|nao\b|esta\b|ja\b|tambem\b))/gu,
+      (_, o: string) => `item ${ORDINAIS[o] ?? 0}`,
+    )
     .replace(/(?<![\d/])(\d{1,2})\s*(?:º|°|o\b)?\s+item\b/gu, 'item $1')
-    .replace(/\bitem\s+(um|dois|tres|quatro)\b/gu, (_, c: string) => `item ${CARDINAIS[c] ?? 0}`);
+    .replace(/\bitem\s+(um|dois|tres|quatro|cinco)\b/gu, (_, c: string) => `item ${CARDINAIS[c] ?? 0}`);
 }
 
-/** Números de item citados no texto normalizado: "item 2", "itens 1 e 3", "o primeiro", "2 nao procede". */
-export function extrairItens(textoNormalizado: string): number[] {
-  const texto = padronizarCitacoes(textoNormalizado);
+function numerosDe(citacoes: readonly RegExpMatchArray[]): number[] {
   const itens = new Set<number>();
-  let citacoes = [...texto.matchAll(CITACAO)];
-  if (citacoes.length === 0) citacoes = [...texto.matchAll(SOLTO)];
-  for (const [, trecho = ''] of citacoes) {
+  for (const [, primeiro, segundo] of citacoes) {
+    const trecho = primeiro ?? segundo ?? '';
     for (const n of trecho.match(/\d+/gu) ?? []) itens.add(Number(n));
     for (const [, de, ate] of trecho.matchAll(INTERVALO)) {
       const fim = Math.min(Number(ate), Number(de) + MAIOR_INTERVALO);
@@ -196,27 +225,74 @@ export function extrairItens(textoNormalizado: string): number[] {
   return [...itens].sort((a, b) => a - b);
 }
 
+/** Números de item citados no texto normalizado: "item 2", "itens 1 e 3", "a segunda", "2 nao procede". */
+export function extrairItens(textoNormalizado: string): number[] {
+  const texto = padronizarCitacoes(textoNormalizado);
+  const citados = [...texto.matchAll(CITACAO)];
+  return numerosDe(citados.length > 0 ? citados : [...texto.matchAll(SOLTO)]);
+}
+
+/** Algum dos termos aparece negado na mesma oração ("nao foi resolvido", "nao discordo"). */
+function negado(texto: string, termos: readonly string[]): boolean {
+  return texto.split(/[.;!?,]|\bmas\b|\bporem\b/u).some((oracao) =>
+    termos.some((termo) => {
+      if (NEGACOES.has(termo.split(' ')[0] ?? '')) return false;
+      const achado = new RegExp(`(?:^|[^\\p{L}\\p{N}])${termo.replace(/ /g, '\\s+')}(?:$|[^\\p{L}\\p{N}])`, 'u').exec(oracao);
+      return achado !== null && oracao.slice(0, achado.index).trim().split(' ').slice(-5).some((p) => NEGACOES.has(p));
+    }),
+  );
+}
+
+/** A lista de itens não pode ser lida com segurança. */
+function ambiguo(original: string, t: string, itens: readonly number[]): boolean {
+  if (t.includes('?') || EXCECAO.test(t)) return true;
+  const oracoes = original.split(/[.;!?\n]|\bmas\b|\bpor[eé]m\b/iu).map(normalizarTexto);
+  if (oracoes.filter((o) => extrairItens(o).length > 0).length > 1) return true;
+  if (itens.length === 0) return false;
+  const soltos = numerosDe([...padronizarCitacoes(t).matchAll(SOLTO)]);
+  return soltos.some((n) => !itens.includes(n)) || (itens.some((n) => n <= 4) && itens.some((n) => n > 9));
+}
+
 export class HeuristicReplyInterpreter implements ReplyInterpreter {
   interpretar(texto: string, hoje: string): Promise<Interpretacao> {
-    const t = normalizarTexto(texto);
-    if (t === '') return Promise.resolve({ intencao: 'duvida' });
+    return Promise.resolve(this.#ler(texto, hoje));
+  }
+
+  #ler(original: string, hoje: string): Interpretacao {
+    const r = this.#intencao(original, hoje);
+    if (r.revisar === true || r.intencao === 'discorda') return r;
+    const t = normalizarTexto(original);
+    const temNumero = extrairItens(t).length > 0 || NUMERO_NO_TEXTO.test(t);
+    // Dúvida com número, ou item que é de outra pessoa: nada é suspenso, mas o gestor lê.
+    return (r.intencao === 'duvida' && temNumero) || (DE_OUTRA_PESSOA.test(t) && temNumero) ? { ...r, revisar: true } : r;
+  }
+
+  #intencao(original: string, hoje: string): Interpretacao {
+    const t = normalizarTexto(original);
+    if (t === '') return { intencao: 'duvida' };
     const itens = extrairItens(t);
+    const revisar: Interpretacao = { intencao: 'duvida', revisar: true };
+    const contestacao = (): Interpretacao => (itens.length === 0 ? { intencao: 'discorda' } : { intencao: 'discorda', itens });
     if (contemTermo(t, DISCORDA)) {
-      return Promise.resolve(itens.length === 0 ? { intencao: 'discorda' } : { intencao: 'discorda', itens });
+      const numeroSemLeitura = itens.length === 0 && NUMERO_NO_TEXTO.test(t);
+      return negado(t, DISCORDA) || numeroSemLeitura || ambiguo(original, t, itens) ? revisar : contestacao();
+    }
+    if (itens.length > 0 && contemTermo(t, DISCORDA_COM_ITEM)) {
+      return negado(t, DISCORDA_COM_ITEM) || ambiguo(original, t, itens) || ANDAMENTO.test(t) ? revisar : contestacao();
     }
     // Item citado e dado como resolvido, ainda cobrado: suspende e vai à validação do gestor (RESP-002).
-    // Pergunta sobre um item ("o item 2 está pronto?") não é contestação.
-    const resolvido = (): Promise<Interpretacao> => {
-      if (itens.length === 0) return Promise.resolve({ intencao: 'ja_resolvi' });
-      return Promise.resolve(t.includes('?') ? { intencao: 'duvida' } : { intencao: 'discorda', itens });
+    const resolvido = (): Interpretacao => {
+      if (itens.length === 0) return { intencao: 'ja_resolvi' };
+      return ambiguo(original, t, itens) || ANDAMENTO.test(t) || /\baguardando\b/u.test(t) ? revisar : contestacao();
     };
-    const negado = /\bnao\s+(?:ja\s+)?(?:resolvi|fiz|enviei|paguei|conclui|finalizei)\b/u.test(t);
-    if (!negado && contemTermo(t, JA_RESOLVI_FORTE)) return resolvido();
+    const forteNegado = negado(t, JA_RESOLVI_FORTE);
+    if (!forteNegado && contemTermo(t, JA_RESOLVI_FORTE)) return resolvido();
     const data = extrairData(t, hoje);
-    if (data !== null) return Promise.resolve({ intencao: 'nova_data', novaData: data });
-    if (!negado && contemTermo(t, JA_RESOLVI_FRACO)) return resolvido();
-    if (t.includes('?')) return Promise.resolve({ intencao: 'duvida' });
-    if (contemTermo(t, CONCORDA)) return Promise.resolve({ intencao: 'concorda' });
-    return Promise.resolve({ intencao: 'duvida' });
+    if (data !== null) return { intencao: 'nova_data', novaData: data };
+    const fracoNegado = negado(t, JA_RESOLVI_FRACO);
+    if (!fracoNegado && contemTermo(t, JA_RESOLVI_FRACO)) return resolvido();
+    if (!t.includes('?') && !forteNegado && !fracoNegado && !/\b(?:nao|nunca|nem)\b/u.test(t) && contemTermo(t, CONCORDA)) return { intencao: 'concorda' };
+    // Citou item e não deu para entender: o gestor lê.
+    return itens.length > 0 ? revisar : { intencao: 'duvida' };
   }
 }

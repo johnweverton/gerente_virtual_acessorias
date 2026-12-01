@@ -13,6 +13,8 @@ import {
   blocosNumerados,
   catalogo,
   chaveIdempotencia,
+  chaveLivre,
+  comChave,
   dataBr,
   descreverItem,
   linhasOcultas,
@@ -129,8 +131,8 @@ async function enfileirar(
     return;
   }
   const origem = itens[0]?.mensagemId === null ? undefined : await c.store.outbox.obter(itens[0]?.mensagemId ?? '');
-  const chave = chaveIdempotencia(destinatario, `${template}:${rodada}`, itens.map((d) => d.item));
-  const m: Mensagem = {
+  const chave = await chaveLivre(c.store.outbox, chaveIdempotencia(destinatario, `${template}:${rodada}`, itens.map((d) => d.item)));
+  const m: Mensagem = comChave({
     id: `msg-${chave.slice(0, 16)}`,
     run_id: c.runId,
     canal: origem?.canal ?? 'whatsapp',
@@ -144,7 +146,9 @@ async function enfileirar(
     decisao_ids: [],
     regra_versao_id: origem?.regra_versao_id ?? 'sem-regra',
     chave_idempotencia: chave,
-  };
+    gerada_em: c.hoje,
+    ...(template === 'aviso_lider' ? { contestados: itens.map((d) => d.item) } : {}),
+  }, chave);
   if (!(await c.store.outbox.registrar(m)).criada) {
     r.jaExistentes++;
     return;
@@ -162,11 +166,24 @@ function preparar(c: ContextoAviso) {
   };
 }
 
-/** Rascunhos para a liderança de quem tem discordância aberta. Repetir não duplica. */
+/** Rascunhos para a liderança de quem tem discordância aberta. Cada contestação é avisada uma vez. */
 export async function avisarLideres(c: ContextoAviso, discordancias: readonly Discordancia[]): Promise<ResultadoAvisos> {
   const { colaboradores, cat, nome } = preparar(c);
   const r: ResultadoAvisos = { criadas: [], jaExistentes: 0, semEnvio: [] };
-  for (const itens of agrupar(discordancias.filter((d) => d.situacao === 'aberta'))) {
+  const abertos = new Set(discordancias.filter((d) => d.situacao === 'aberta').map((d) => d.item));
+  const avisados = new Set<string>();
+  for (const m of await c.store.outbox.listar()) {
+    if (m.template !== 'aviso_lider' || m.status === 'descartada' || m.contestados === undefined) continue;
+    // Já enviado: a liderança sabe. Ainda não enviado: vale enquanto todos os itens seguirem em aberto.
+    const enviado = m.status !== 'rascunho' && m.status !== 'aprovada';
+    if (enviado || m.contestados.every((i) => abertos.has(i))) for (const i of m.contestados) avisados.add(i);
+  }
+  for (const grupo of agrupar(discordancias.filter((d) => d.situacao === 'aberta'))) {
+    const itens = grupo.filter((d) => !avisados.has(d.item));
+    if (itens.length === 0) {
+      r.jaExistentes++;
+      continue;
+    }
     const quem = itens[0]?.quem ?? '';
     const lider = colaboradores.get(quem)?.lider_id ?? null;
     if (lider === null || lider === quem) {

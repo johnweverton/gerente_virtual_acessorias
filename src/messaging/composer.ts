@@ -221,6 +221,11 @@ export interface MetadadosMensagem {
   canal?: string;
 }
 
+/** Troca a chave (e o ID, derivado dela) da mensagem. */
+export function comChave(m: Mensagem, chave: string): Mensagem {
+  return chave === m.chave_idempotencia ? m : { ...m, chave_idempotencia: chave, id: `msg-${chave.slice(0, 16)}` };
+}
+
 /** Decisões por número mostrado. Mensagens sem `numeracao` (anteriores à 2.13) numeram uma a uma. */
 export function numeracaoDe(m: Mensagem): string[][] {
   return m.numeracao ?? m.decisao_ids.slice(0, MAX_ITENS_PADRAO).map((d) => [d]);
@@ -246,6 +251,7 @@ export function paraMensagem(c: MensagemComposta, meta: MetadadosMensagem): Mens
     externa_id: null,
     decisao_ids: [...c.decisao_ids],
     numeracao: c.numeracao.map((g) => [...g]),
+    gerada_em: meta.hoje,
     regra_versao_id: meta.regraVersaoId,
     chave_idempotencia: chave,
   };

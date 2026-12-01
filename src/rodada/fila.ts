@@ -50,7 +50,9 @@ export async function aprovar(store: Store, ids: readonly string[] | 'todas', au
 
 export async function descartar(store: Store, id: string, autor: Autor): Promise<Mensagem> {
   const m = await exigir(store, id);
-  if (m.status !== 'rascunho') throw new FilaError(`Mensagem ${id} está "${m.status}": só rascunhos podem ser descartados.`);
+  if (m.status !== 'rascunho' && m.status !== 'aprovada') {
+    throw new FilaError(`Mensagem ${id} está "${m.status}": só rascunhos e aprovadas podem ser descartados.`);
+  }
   const nova = transicionar(m, 'descartada');
   await store.outbox.salvar(nova);
   await store.auditoria.registrar({ em: autor.em, quem: autor.usuario, acao: 'descartar', mensagemId: id });

@@ -122,6 +122,9 @@ describe('aplicarEnvio com vários destinatários (Story 2.10)', () => {
     expect(await aplicarEnvio(s, msg({ id: 'm3', template: 'retorno', decisao_ids }), '2026-11-28')).toBe(1);
     expect(await aplicarEnvio(s, msg({ id: 'm4', destinatario: '202', template: 'retorno', decisao_ids }), '2026-11-28')).toBe(0);
     expect(await s.estado.obter('solicitacao', '9101')).toMatchObject({ vezesCobrado: 2 });
+    // QA-07: nova execução no mesmo dia não conta de novo; no dia seguinte, sim.
+    expect(await aplicarEnvio(s, msg({ id: 'm5', decisao_ids: ['run-2:solicitacao:9101'] }), '2026-11-28')).toBe(0);
+    expect(await aplicarEnvio(s, msg({ id: 'm6', decisao_ids: ['run-3:solicitacao:9101'] }), '2026-11-29')).toBe(1);
   });
 });
 
