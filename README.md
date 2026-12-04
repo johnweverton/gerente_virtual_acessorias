@@ -131,3 +131,11 @@ Toda ação na fila fica na auditoria (`.dados/auditoria.json`) com quem fez (`-
 a variável `GERENTE_USUARIO`) e quando. A pasta de dados tem trava: dois comandos não a
 alteram ao mesmo tempo. Código de saída `4` indica falha de integração (configuração,
 autenticação, rede, coleta parcial ou falha de envio).
+
+## Painel e rotina automática
+
+Dê dois cliques em `iniciar-painel.cmd` (ou rode `gerente-virtual painel --dados .dados`) e abra http://127.0.0.1:4321. A página só abre neste computador.
+
+A rotina nasce **desligada**. Ligada pelo botão do painel (ou `rotina ligar --dados .dados`), ela coleta, gera e envia **sem aprovação** a quem está em `assistido` no `cadastro-time.json`, nos dias úteis, enquanto a janela do painel estiver aberta e o computador ligado. Horários, limite diário (`max_mensagens_dia`, padrão 10) e `feriados` ficam em `.dados/rotina.json`. Discordâncias continuam esperando a sua decisão.
+
+Com `GROQ_API_KEY` no `.env`, os comentários (já mascarados) são classificados pela Groq.

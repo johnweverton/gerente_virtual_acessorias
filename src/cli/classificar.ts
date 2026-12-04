@@ -7,6 +7,8 @@ import {
   LlmCommentClassifier,
   PrecomputedCommentClassifier,
   chamadaAnthropicDoAmbiente,
+  criarChamadaGroq,
+  MODELO_PADRAO_GROQ,
   type ChamadaModelo,
 } from '#src/ia/index.js';
 import type { Mask } from '#src/privacy/index.js';
@@ -33,13 +35,21 @@ export type PreClassificador = (dados: {
   colaboradores: readonly Colaborador[];
 }) => Promise<{ classificador: CommentClassifier; resumo: Record<string, string | number> }>;
 
+/** Com `GROQ_API_KEY`, usa a Groq; senão, a Anthropic (Story 3.1). */
+function chamadaDoAmbiente(env: Readonly<Record<string, string | undefined>>): { chamada: ChamadaModelo; modelo: string } {
+  const chave = (env.GROQ_API_KEY ?? '').trim();
+  if (chave === '') return chamadaAnthropicDoAmbiente(env);
+  const modelo = (env.GROQ_MODEL ?? '').trim() || MODELO_PADRAO_GROQ;
+  return { chamada: criarChamadaGroq({ chave, modelo }), modelo };
+}
+
 /** Monta o pré-classificador; `undefined` quando não há chave (o CLI segue com a heurística). */
 export function preClassificadorLlm(ctx: ContextoClassificacao): PreClassificador | undefined {
   let chamada = ctx.chamada;
   let modelo = ctx.modelo ?? 'injetado';
   if (chamada === undefined) {
     try {
-      ({ chamada, modelo } = chamadaAnthropicDoAmbiente(ctx.env));
+      ({ chamada, modelo } = chamadaDoAmbiente(ctx.env));
     } catch (erro) {
       ctx.avisar(`gerente-virtual: aviso: ${erro instanceof Error ? erro.message : String(erro)} Seguindo com a heurística.\n`);
       return undefined;

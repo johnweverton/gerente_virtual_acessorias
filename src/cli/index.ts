@@ -82,8 +82,8 @@ Rodada assistida (cobrar, fila, enviar, conferir):
   edita, aprova ou descarta; "enviar" mostra a prévia e, com --confirmar, envia pelo Zappy só
   as aprovadas; "conferir" compara a recoleta do meio-dia e gera retorno ou reconhecimento.
   Exige <dados>/cadastro-time.json. Itens com discordância aberta não são cobrados. Um envio
-  interrompido fica "pendente de verificação" até ser liberado com --liberar <id>. O modo
-  automático não está disponível. Ações da fila registram --usuario (ou GERENTE_USUARIO).
+  interrompido fica "pendente de verificação" até ser liberado com --liberar <id>. Nesses
+  comandos nada sai sem aprovação (envio sem aprovação só pela "rotina"). Ações da fila registram --usuario (ou GERENTE_USUARIO).
 
 Comando respostas:
   Lê no Zappy só as conversas de quem recebeu mensagem do agente hoje ou no dia útil
@@ -103,6 +103,15 @@ Comando discordancia (decisão do gestor):
   rascunho à liderança de quem contestou; com --fotos, a decisão gera um rascunho de
   devolutiva a quem contestou, incluindo o motivo. Nada sai sem aprovar e enviar.
   gerente-virtual --help
+
+Rotina automática e painel:
+  gerente-virtual painel --dados <pasta> [--porta 4321]
+  gerente-virtual rotina status|ligar|desligar --dados <pasta>
+  gerente-virtual rotina executar manha|meio_dia|respostas --dados <pasta>
+  "painel" abre a página local (só neste computador) e roda os horários enquanto a janela
+  estiver aberta. Com a rotina LIGADA, quem está em "assistido" no cadastro recebe sem
+  aprovação manual. Nasce desligada; configuração em <pasta>/rotina.json. As coletas da
+  rotina ficam em <pasta>/coletas.
 
 Comando coletar:
   Coleta usuários, departamentos, empresas, solicitações, processos e entregas na Acessórias
@@ -189,7 +198,8 @@ type Interpretado =
   | { ajuda: false; comando: 'zappy'; acao: AcaoZappyCli }
   | { ajuda: false; comando: 'coletar'; args: ArgsColetaCli }
   | { ajuda: false; comando: 'respostas'; args: { dados: string; desde: string | null; formato: 'texto' | 'json' } }
-  | { ajuda: false; comando: 'rodada'; nome: string; argv: string[] };
+  | { ajuda: false; comando: 'rodada'; nome: string; argv: string[] }
+  | { ajuda: false; comando: 'rotina'; nome: 'rotina' | 'painel'; argv: string[] };
 
 /** Comandos da rodada assistida (Story 2.6), com parser próprio em `rodada.ts`. */
 const COMANDOS_RODADA = new Set(['cobrar', 'fila', 'enviar', 'conferir', 'discordancia']);
@@ -232,6 +242,10 @@ function interpretar(argv: readonly string[]): Interpretado {
   if (primeiro !== undefined && COMANDOS_RODADA.has(primeiro)) {
     if (resto.includes('--help') || resto.includes('-h')) return { ajuda: true };
     return { ajuda: false, comando: 'rodada', nome: primeiro, argv: resto };
+  }
+  if (primeiro === 'rotina' || primeiro === 'painel') {
+    if (resto.includes('--help') || resto.includes('-h')) return { ajuda: true };
+    return { ajuda: false, comando: 'rotina', nome: primeiro, argv: resto };
   }
   let valores;
   let posicionais;
@@ -384,6 +398,32 @@ async function executarComando(
           mask,
           avisar: io.stderr,
           ...(cache === undefined ? {} : { cache }),
+          ...(io.chamadaModelo === undefined ? {} : { chamada: io.chamadaModelo }),
+        });
+      },
+    });
+  }
+  if (r.comando === 'rotina') {
+    const { executarRotinaCli } = await import('./rotina.js');
+    const env = io.env ?? process.env;
+    const regras = await carregarRegras(REGRAS_PADRAO);
+    return executarRotinaCli(r.nome, r.argv, {
+      cwd,
+      env,
+      fetch: fetchCli,
+      agora,
+      mask,
+      regras,
+      avisar: io.stderr,
+      novoRunId: () => criarRunId(agora(), (io.aleatorio ?? (() => randomBytes(4).toString('hex')))()),
+      preClassificador: async (cache) => {
+        const { preClassificadorLlm } = await import('./classificar.js');
+        return preClassificadorLlm({
+          env,
+          regras,
+          mask,
+          cache,
+          avisar: io.stderr,
           ...(io.chamadaModelo === undefined ? {} : { chamada: io.chamadaModelo }),
         });
       },
